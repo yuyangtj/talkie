@@ -1,0 +1,1 @@
+{"compilerOptions":{"module":"ESNext","target":"ES2023","moduleResolution":"bundler","allowImportingTsExtensions":true,"jsx":"react-jsx","strict":true,"skipLibCheck":true,"types":["vite/client","node"]},"include":["src","tests","*.ts"]}

@@ -1,0 +1,42 @@
+{
+  "Emma": {
+    "mouth": [
+      240,
+      247,
+      1
+    ],
+    "eyeY": 190,
+    "background": "#ffcf91",
+    "halo": "#ffe6b8",
+    "style": {
+      "lip": "#c64750",
+      "inside": "#612338",
+      "tongue": "#fd7781",
+      "teeth": "#fff9ea",
+      "thickness": 5,
+      "width": 1,
+      "height": 1,
+      "softness": 0.1
+    }
+  },
+  "Pippin": {
+    "mouth": [
+      240,
+      264,
+      1
+    ],
+    "eyeY": 200,
+    "background": "#95daca",
+    "halo": "#c2f0e2",
+    "style": {
+      "lip": "#362544",
+      "inside": "#362544",
+      "tongue": "#fc7980",
+      "teeth": "#fffdf3",
+      "thickness": 5.5,
+      "width": 0.97,
+      "height": 1.1,
+      "softness": 0.87
+    }
+  }
+}

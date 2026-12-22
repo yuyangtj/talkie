@@ -1,0 +1,31 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {motionAt,targets} from '../src/motion.ts'
+import {poses,type Cue} from '../src/speech.ts'
+import {readFileSync} from 'node:fs'
+const sample:Cue[]=JSON.parse(readFileSync('src/sample/cues.json','utf8'))
+test('full closure on every millisecond of every bilabial',()=>{
+ for(const cue of sample.filter(c=>c.pose==='closed')){
+   for(let t=cue.start;t<cue.end;t+=.001)assert.equal(motionAt(sample,t).jaw,0)
+ }
+})
+test('smooth boundaries, even with 8 ms cues',()=>{
+ for(const a of poses)for(const b of poses){
+  const pair:Cue[]=[{pose:a,start:0,end:.008},{pose:b,start:.008,end:.016}]
+  const left=Object.values(motionAt(pair,.008-1e-8))
+  Object.values(motionAt(pair,.008+1e-8)).forEach((v,i)=>assert.ok(Math.abs(v-left[i])<.0001,a+' to '+b))
+  assert.deepEqual(motionAt(pair,.004),targets[a])
+  assert.deepEqual(motionAt(pair,.012),targets[b])
+ }
+})
+test('motion interpolates, stepped mode stays fixed and seeks are deterministic',()=>{
+ const frame=motionAt(sample,.242)
+ assert.ok(frame.jaw>0&&frame.jaw<1)
+ assert.equal(motionAt(sample,.242,0).jaw,1)
+ assert.deepEqual(motionAt(sample,2.52),targets.rest)
+ assert.deepEqual(motionAt(sample,.242),frame)
+})
+test('gaps and final silence are exactly at rest',()=>{
+ const c:Cue[]=[{start:.2,end:.4,pose:'open'},{start:.6,end:.7,pose:'wide'}]
+ for(const t of [0,.2,.4,.5,.6,.7,1])assert.deepEqual(motionAt(c,t),targets.rest)
+})

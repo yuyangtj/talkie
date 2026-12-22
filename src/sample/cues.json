@@ -1,0 +1,117 @@
+[
+  {
+    "start": 0.12,
+    "end": 0.22,
+    "pose": "closed"
+  },
+  {
+    "start": 0.22,
+    "end": 0.41,
+    "pose": "open"
+  },
+  {
+    "start": 0.41,
+    "end": 0.55,
+    "pose": "closed"
+  },
+  {
+    "start": 0.55,
+    "end": 0.63,
+    "pose": "mid"
+  },
+  {
+    "start": 0.63,
+    "end": 0.7,
+    "pose": "wide"
+  },
+  {
+    "start": 0.7,
+    "end": 0.785,
+    "pose": "teeth"
+  },
+  {
+    "start": 0.785,
+    "end": 0.88,
+    "pose": "bite"
+  },
+  {
+    "start": 0.88,
+    "end": 0.99,
+    "pose": "open"
+  },
+  {
+    "start": 0.99,
+    "end": 1.07,
+    "pose": "wide"
+  },
+  {
+    "start": 1.07,
+    "end": 1.155,
+    "pose": "bite"
+  },
+  {
+    "start": 1.155,
+    "end": 1.21,
+    "pose": "closed"
+  },
+  {
+    "start": 1.21,
+    "end": 1.27,
+    "pose": "tongue"
+  },
+  {
+    "start": 1.27,
+    "end": 1.4,
+    "pose": "pucker"
+  },
+  {
+    "start": 1.4,
+    "end": 1.48,
+    "pose": "closed"
+  },
+  {
+    "start": 1.48,
+    "end": 1.57,
+    "pose": "mid"
+  },
+  {
+    "start": 1.57,
+    "end": 1.65,
+    "pose": "wide"
+  },
+  {
+    "start": 1.65,
+    "end": 1.72,
+    "pose": "closed"
+  },
+  {
+    "start": 1.72,
+    "end": 1.8,
+    "pose": "mid"
+  },
+  {
+    "start": 1.8,
+    "end": 1.85,
+    "pose": "round"
+  },
+  {
+    "start": 1.85,
+    "end": 1.92,
+    "pose": "closed"
+  },
+  {
+    "start": 1.92,
+    "end": 2.1,
+    "pose": "round"
+  },
+  {
+    "start": 2.1,
+    "end": 2.21,
+    "pose": "pucker"
+  },
+  {
+    "start": 2.21,
+    "end": 2.44,
+    "pose": "teeth"
+  }
+]

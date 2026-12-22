@@ -1,1 +1,83 @@
-# talkie
+# Talkie • Svenska and English
+
+Open dist/Talkie-Svenska.html directly in Chrome. Choose Svenska or English, select a matching voice, edit the text and press Speak. The two languages keep separate drafts. Use Silent preview if no suitable voice is installed. For a first exercise, select “Bil, by, bu, bo.” and compare iː, yː, ʉː and uː in Mouth only mode. Click any sound to hold its shape. Auto sync releases the hold. Try 0.6× for slower playback.
+
+Practice phrases include broad IPA guides without stress or pitch accent. The colon-like ː indicates length. Words marked with * use rough spelling rules and may be incorrect. The diagrams approximate lip posture in two dimensions, including protrusion and compression. They cannot show internal tongue position accurately.
+
+Optional pronunciation dictionary loads ephone 1.0.2 (eSpeak NG WebAssembly, GPL v3) from esm.sh when requested. This runs third-party code in the page and requires internet access. See https://github.com/sjmik/ephone-js for source. Built-in words take priority. Other words are analyzed individually in the browser. Download failures leave the built-in guide available. Live download was not verified here.
+
+ The browser voice option requires no keys, server or installation. Available voices vary by device. Local voices are preferred. Online voices may send your text to a speech provider. Select a different voice if the first one sounds unnatural.
+
+Chrome provides speech playback. The app estimates mouth movement from shared phoneme targets and estimated durations and adjusts its clock at word boundaries where available. Numbers, abbreviations, irregular pronunciations and long sentences may look inaccurate. Changing the speed, selected voice or text stops the current utterance. Restart plays from the beginning. Seek is available on recordings only.
+
+For comparison, choose **English sample** and press **Play sample**. Pause during “five,” drag back to 0.49 seconds to see closed lips or forward to 1.34 for the rounded “blue,” then resume. Replay starts the selected clip again. Stop returns to rest. The file embeds React, artwork, cues and audio. No account or network is needed for sample playback.
+
+## See movement and appearance separately
+
+Choose Mouth only, select the open pose and switch to Appearance. Change colors and dimensions, or copy the other character’s default style. Reset restores the selected character’s defaults. Settings last until reload. Resume playback and switch Smooth to Stepped to compare animation with identical timing. The five meters show jaw opening, width, rounding, protrusion and compression before style adjustments.
+
+
+
+## Working from source
+
+Use Node 22.22 or newer and npm. The lockfile was assembled from local packages on Apple silicon. On other platforms use npm install to resolve native build binaries for your OS.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. Choose Emma or Pippin during playback. Use ½× to slow down, or select a shape to pause and inspect it. Auto sync restores the pose at the current time. Resume continues playback. The expression menu changes the eyes and brows independently.
+
+```sh
+npm test
+npm run check
+npm run build
+npm start
+```
+
+The build produces a self-contained dist/Talkie-Svenska.html and the normal Vite output. The production server serves the standalone file at the same local address. Keep the server local. This prototype has no public access controls or spending limits.
+
+## Optional Azure speech
+
+Install the optional Microsoft SDK and copy the empty example on first setup.
+
+```sh
+npm install microsoft-cognitiveservices-speech-sdk
+cp .env.example .env
+```
+
+Set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION in .env to your Speech resource credentials. Restart npm run dev or npm start and open the local HTTP address. Custom speech sends up to 300 characters of plain text through the local server to Azure and may incur charges. Never put secrets in VITE_ variables. The file-only copy supports browser speech and the pre-recorded sample.
+
+Try “Please move my purple bike” and “We see three green trees.” Verify you hear distinct sentences with the corresponding transcript, lip closures and wide vowels. Start a request and replace it before it completes. Only the newest response should play. The SDK adapter uses en-US-JennyNeural and PCM WAV with viseme offsets from the same synthesis. See the [Microsoft guide](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-speech-synthesis-viseme). Live testing requires credentials.
+
+## Tests
+
+After building, run these from the project root. Playwright loads the standalone page and intercepts requests for the failure cases. No Azure credentials are used.
+
+```sh
+npx playwright install chromium webkit
+WEBKIT=1 npm run browser
+```
+
+For an installed Google Chrome use CHROME=1 npm run browser. The suite covers 390 and 1280 pixel viewports. Check idle movements manually with reduced motion off and on.
+
+## Artwork, audio and extensions
+
+## Add a character
+
+The shared stage in src/Character.tsx places a fixed body beneath the moving head. No mouth hides the lip layer. Mouth only enlarges the same artwork five times. All characters share the geometry in src/Mouth.tsx. The pure motionAt function in src/motion.ts converts audio time into eight normalized values. Interpolation uses smoothstep with a default 65 ms transition, limited to 48% on either side of a cue. Full closures reserve the whole cue for lip contact. Gaps stay silent. A seek evaluates the new instant without relying on any previous frame.
+
+1. Copy src/characters/Emma.tsx to a new character file. Draw Body, Head, Eyes and Brows in the shared 480 by 390 coordinate system. Leave the mouth out of the head. Use React.useId for reusable SVG clips so the thumbnails stay independent.
+2. Add the character name to src/characters/config.json with mouth coordinates [x, y, scale], eyeY for blinks, two background colors, and a style object copied from an existing character. Set lip, inside, teeth and tongue colors, lip thickness, width and height multipliers and corner softness. 
+3. Import the module into src/Character.tsx and include it in cast. The selector and shape inspector populate automatically. Run npm run check and npm run build. Inspect each pose at half speed.
+
+The characters share one voice and one audio clock. Choosing another character never triggers synthesis. The cartoon interpolates Bézier geometry with independent idle movement. There is no facial mesh deformation.
+
+“Bob made five blue paper boats.” was synthesized locally with eSpeak NG via phonemizer 1.2.1 using en-us, rate 142 and pitch 62. The generated mono PCM recording includes 180 ms of leading and 280 ms of trailing padding. No synthesis engine is bundled. Timing was marked from the waveform, checked against the transcript and reviewed by listening at normal and half speed. Times include padding. Replace all three files in src/sample together if changing the take.
+
+Implement SpeechProvider in src/player.ts or import another implementation there. Return the recording Blob, matching transcript and validated sorted nonoverlapping cue intervals in seconds. Pass the abort signal to the network request. Replace the remote provider in speak. Keep the audio clock and poseAt unchanged. For another server provider, keep the same POST /api/speech JSON response and normalize IDs in the adapter.
+
+## Verification notes
+
+Unit tests, TypeScript, production build and simulated DOM playback passed locally. Browser launch and loopback listening were blocked in the build environment. WebKit was missing. A fresh npm install could not be verified offline. Azure was tested with a mock only. Browser speech controls were exercised with a mock. Actual voice audio was not verified.
