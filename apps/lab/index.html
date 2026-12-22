@@ -12,14 +12,21 @@ p{color:#cfdaea;line-height:1.55}svg{width:105px;background:#ffcc97;border-radiu
 </style>
 <header><div><small>TALKIE / TIMING LAB</small><h1>Speech alignment</h1></div>
 <svg viewBox="-45 -30 90 60" aria-label="Animated mouth"><ellipse rx="20" ry="3" fill="#502639"/></svg></header>
+<details><summary>Align your own recording locally</summary>
+<p>Choose up to 60 seconds of clean speech. Use a WAV or another browser-decodable recording and its exact script.</p>
+<input aria-label="Recording" id="file" type="file" accept="audio/*">
+<select id="lang" aria-label="Language"><option value="sv">Svenska</option><option value="en">English</option></select>
+<p><input id="script" style="width:92%" maxlength="300" placeholder="Exact spoken words" aria-label="Transcript"></p>
+<button id="run">Align recording</button> <button id="reset">Restore sample</button>
+<output id="error" role="status"></output></details>
 <p id="line"></p>
 <audio controls></audio>
 <section>
-<div class="controls"><label>Movement <select id="track"><option>Estimated</option><option>Annotated</option></select></label>
+<div class="controls"><label>Movement <select id="track"><option>Estimated</option><option>Annotated</option><option>Audio aligned</option></select></label>
 <label>Transition <input id="blend" type="range" min="0" max="140" value="65"><output id="ms"></output></label></div>
 <canvas height="400" aria-label="Waveform and movement timeline. Seek with the audio controls or click the timeline."></canvas>
 <output id="readout"></output>
 </section>
 <p id="score"></p>
-<p>The estimate is stretched to the annotated speech span. Compare lip closures after that correction. Click the chart to seek. The curves show jaw opening, width and rounding.</p>
+<p>The sample estimate uses the annotated span. Uploaded clips use the whole duration. The experimental aligner uses energy and zero crossings. Check results by ear. Compare lip closures after that correction. Click the chart to seek. The curves show jaw opening, width and rounding.</p>
 <script type="module" src="./main.ts"></script></html>
