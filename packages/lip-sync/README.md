@@ -23,3 +23,15 @@ For aligned input, map one IPA sound at a time through viseme, then pass ordered
 Use speechMotionAt for the character scenes. It anticipates adjacent vowels during P, B and M while the jaw stays closed. Compare bil, by, bu and bo at slow speed. The simpler motionAt remains available for baseline comparisons.
 
 The optional fourth argument to speechMotionAt sets independent transition multipliers. Defaults are 1.4 for jaw, 1 for lips and 0.55 for detail (teeth and tongue). Zero selects steps for that group. The timing lab slider scales all three together. The defaults are tunable animation choices.
+
+## Align a generated recording
+
+Pass the exact text to estimate, then use align(monoPCM, sampleRate, plan.cues). Sample the returned cues with speechMotionAt at audio.currentTime. All times include leading silence. Use the same audio take throughout. When a provider already supplies accurate phone or viseme times, use those directly.
+
+The experimental offline aligner finds a low-cost path through a fixed sequence of phones using short-time energy, zero crossings and a duration prior. It requires clear single-speaker audio, up to 60 seconds and 400 cues. Background noise, extra speech, skipped words and inaccurate pronunciations can give poor results. It cannot recognize transcription errors. No recording is uploaded.
+
+Open /apps/lab/ and choose Audio aligned for a comparison. For custom recordings, select the language, load the audio and paste the spoken script without prompts. For headerless PCM, wrap using the actual sample format. For example, for 24 kHz mono signed 16-bit little-endian data use:
+
+    ffmpeg -f s16le -ar 24000 -ac 1 -i speech.pcm speech.wav
+
+Run node --experimental-strip-types --test tests/align.test.ts to compare closure timing on the sample. This is a development fixture, not an independent evaluation.
