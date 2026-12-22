@@ -1,4 +1,4 @@
-import {estimate,motionAt,poseAt,validate,type Cue} from '../../packages/lip-sync/index.ts'
+import {estimate,speechMotionAt,poseAt,validate,type Cue} from '../../packages/lip-sync/index.ts'
 import sample from '../demo/src/sample/sample.wav?inline'
 import transcript from '../demo/src/sample/sample.txt?raw'
 import annotations from '../demo/src/sample/cues.json'
@@ -25,7 +25,7 @@ function draw(){
  const x=(s:number)=>s*w/d
  const cues=track.selectedIndex===1?ref:predicted
  const seconds=Number(blend.value)/1000
- const move=(s:number)=>motionAt(cues,s,seconds)
+ const move=(s:number)=>speechMotionAt(cues,s,seconds)
  const m=move(t)
  const mouth=get('ellipse')
  mouth.setAttribute('rx',String(32*m.width))

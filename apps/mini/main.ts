@@ -1,4 +1,4 @@
-import {estimate,motionAt} from '../../packages/lip-sync/index.ts'
+import {estimate,speechMotionAt} from '../../packages/lip-sync/index.ts'
 
 const phrases=document.querySelector('select')!
 const button=document.querySelector('button')!
@@ -23,7 +23,7 @@ button.onclick=()=>{
   function draw(now:number){
     const t=(now-start)/1500
     if(t>=(cues.at(-1)?.end??0))return reset()
-    const m=motionAt(cues,t)
+    const m=speechMotionAt(cues,t)
     mouth.setAttribute('rx',String(36*m.width*(1-.15*m.protrusion)))
     mouth.setAttribute('ry',String(2+19*m.jaw*(1-.25*m.compression)))
     const word=words.find(w=>w.start<=t&&w.phones.at(-1)!.cue.end>t)

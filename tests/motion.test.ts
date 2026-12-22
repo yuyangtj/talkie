@@ -29,3 +29,23 @@ test('gaps and final silence are exactly at rest',()=>{
  const c:Cue[]=[{start:.2,end:.4,pose:'open'},{start:.6,end:.7,pose:'wide'}]
  for(const t of [0,.2,.4,.5,.6,.7,1])assert.deepEqual(motionAt(c,t),targets.rest)
 })
+import {estimate,speechMotionAt} from '../packages/lip-sync/index.ts'
+test('the lips anticipate Swedish vowels without losing B contact',()=>{
+ const frames=['bil','by','bu','bo'].map(text=>{
+   const {cues}=estimate(text,'sv')
+   const t=cues[0].end
+   const frame=speechMotionAt(cues,t-.001)
+   assert.equal(frame.jaw,0)
+   assert.ok(Math.abs(frame.width-speechMotionAt(cues,t+.001).width)<.01)
+   return frame
+ })
+ assert.ok(frames[0].width>frames[1].width)
+ assert.ok(frames[1].protrusion>frames[2].protrusion)
+ assert.ok(frames[2].compression>frames[3].compression)
+})
+test('no anticipation across silence or in stepped mode',()=>{
+ const pair:Cue[]=[{pose:'closed',start:0,end:.1},{pose:'wide',start:.11,end:.2}]
+ assert.deepEqual(speechMotionAt(pair,.09),motionAt(pair,.09))
+ pair[1].start=.1
+ assert.deepEqual(speechMotionAt(pair,.09,0),targets.closed)
+})

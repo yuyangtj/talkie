@@ -52,3 +52,26 @@ export function motionAt(cues:Cue[],time:number,seconds=.065):Motion{
  }
  return current
 }
+
+// Anticipate the upcoming vowel with the outer lips while keeping contact.
+// Blend back into the ordinary release curve as the jaw opens.
+export function speechMotionAt(cues:Cue[],time:number,seconds=.065){
+  const base=motionAt(cues,time,seconds)
+  if(seconds<=0)return base
+  const i=cues.findIndex(c=>time>=c.start&&time<c.end)
+  if(i<0)return base
+  const closed=cues[i].pose==='closed'?i:i-1
+  const lip=cues[closed],vowel=cues[closed+1]
+  if(lip?.pose!=='closed'||!vowel||lip.end!==vowel.start)return base
+  if(!['wide','front','central','rounded','pucker','round','mid','open'].includes(vowel.pose))return base
+  const onset=Math.min(.09,lip.end-lip.start)
+  const release=Math.min(seconds,.48*(vowel.end-vowel.start))
+  const phase=time<lip.end?(lip.end-time)/onset:(time-lip.end)/release
+  if(phase>=1)return base
+  const amount=.48*(1-phase*phase*(3-2*phase))
+  const result={...base}
+  for(const key of ['width','round','protrusion','compression'] as const){
+    result[key]+=amount*(targets[vowel.pose][key]-result[key])
+  }
+  return result
+}

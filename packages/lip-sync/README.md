@@ -19,3 +19,5 @@ Prepare once per utterance. Call frame with elapsed seconds from your audio or a
 English and Swedish use separate dictionaries and spelling rules in en.ts and sv.ts. An optional third argument to estimate supplies setVoice and textToIpa. Practice words take precedence. The returned words include UTF-16 offsets for browser events and a source flag. Timings are estimates.
 
 For aligned input, map one IPA sound at a time through viseme, then pass ordered {start, end, pose} records to validate. Times are seconds, start inclusive and end exclusive. Gaps return rest. motionAt accepts a third parameter for transition duration in seconds. Use zero for stepped playback. The package needs no DOM, audio device or React runtime.
+
+Use speechMotionAt for the character scenes. It anticipates adjacent vowels during P, B and M while the jaw stays closed. Compare bil, by, bu and bo at slow speed. The simpler motionAt remains available for baseline comparisons.
