@@ -1,5 +1,5 @@
 import React from 'react'
-import type {Motion} from './motion'
+import type {Motion} from '../../../packages/lip-sync/index.ts'
 export type Style={
  lip:string, inside:string, tongue:string, teeth:string,
  thickness:number, width:number, height:number, softness:number

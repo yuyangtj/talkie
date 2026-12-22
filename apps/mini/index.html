@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talkie • Signal</title>
+<style>
+body{background:#121c30;color:#f5efd7;font:17px system-ui;max-width:440px;margin:7vh auto;padding:20px}
+h1{font-size:30px;letter-spacing:-1px}svg{display:block;width:100%}button,select{background:#9df4cf;color:#122036;font:inherit;border:0;border-radius:20px;padding:10px 18px;max-width:100%}
+select{background:#293750;color:white}output{color:#ffd68b}p{line-height:1.55}
+</style>
+<h1>Signal • Silent practice</h1>
+<select aria-label="Phrase"><option lang="sv">Jag vill köpa en blå bil.</option><option lang="en">Bob made five blue paper boats.</option></select>
+<svg viewBox="0 0 360 260" role="img" aria-label="Robot with animated lips">
+<path d="M180 76V30" stroke="#a1b5df" stroke-width="9"/><circle cx="180" cy="30" r="13" fill="#ffb365"/>
+<rect x="34" y="71" width="292" height="152" rx="50" fill="#94a7da"/>
+<rect x="48" y="81" width="264" height="128" rx="42" fill="#081322"/>
+<g fill="#9df4cf"><circle cx="115" cy="131" r="17"/><circle cx="245" cy="131" r="17"/></g>
+<ellipse id="mouth" cx="180" cy="171" rx="25" ry="3" fill="#ffd68b"/></svg>
+<button>Play motion</button> <output>Ready</output>
+<p>Watch the lip shapes and sound symbols change together. This scene runs on a timer without a voice.</p>
+<script type="module" src="./main.ts"></script></html>

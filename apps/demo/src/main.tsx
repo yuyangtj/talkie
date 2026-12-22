@@ -1,14 +1,15 @@
+import {examples} from './examples'
 import React,{memo,useEffect,useMemo,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Character,cast,type Name,type Mode} from './Character'
 import {sample,usePlayer} from './player'
-import {poses,type Pose} from './speech'
+import {poses,type Pose} from '../../../packages/lip-sync/index.ts'
 import config from './characters/config.json'
 import {Appearance} from './Appearance'
 import {Mouth} from './Mouth'
-import {motionAt,targets} from './motion'
+import {motionAt,targets} from '../../../packages/lip-sync/index.ts'
 import {useBrowserVoice,supported} from './browserVoice'
-import {estimate,examples,type Language,type Engine} from './estimate'
+import {estimate,type Language,type Engine} from '../../../packages/lip-sync/index.ts'
 import './style.css'
 
 const Face=memo(Character)

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {motionAt,targets} from '../src/motion.ts'
-import {poses,type Cue} from '../src/speech.ts'
+import {motionAt,targets} from '../packages/lip-sync/index.ts'
+import {poses,type Cue} from '../packages/lip-sync/index.ts'
 import {readFileSync} from 'node:fs'
-const sample:Cue[]=JSON.parse(readFileSync('src/sample/cues.json','utf8'))
+const sample:Cue[]=JSON.parse(readFileSync('apps/demo/src/sample/cues.json','utf8'))
 test('full closure on every millisecond of every bilabial',()=>{
  for(const cue of sample.filter(c=>c.pose==='closed')){
    for(let t=cue.start;t<cue.end;t+=.001)assert.equal(motionAt(sample,t).jaw,0)

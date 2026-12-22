@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {convert,plain,synthesize} from '../azure.ts'
-import {duration,validate,poseAt,type Cue} from '../src/speech.ts'
-const wav=readFileSync('src/sample/sample.wav')
-const sample=validate(JSON.parse(readFileSync('src/sample/cues.json','utf8')))
+import {duration,validate,poseAt,type Cue} from '../packages/lip-sync/index.ts'
+const wav=readFileSync('apps/demo/src/sample/sample.wav')
+const sample=validate(JSON.parse(readFileSync('apps/demo/src/sample/cues.json','utf8')))
 const fixture:Cue[]=[{start:.1,end:.2,pose:'closed'},{start:.2,end:.4,pose:'open'},{start:.5,end:.6,pose:'bite'}]
 test('half-open intervals and gaps',()=>{
  assert.deepEqual([0,.1,.199,.2,.4,.45,.5,.6].map(t=>poseAt(fixture,t)),['rest','closed','closed','open','rest','rest','bite','rest'])

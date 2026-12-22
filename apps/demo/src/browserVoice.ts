@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
-import {estimate,type Language} from './estimate'
-import {poseAt} from './speech'
+import {estimate,type Language} from '../../../packages/lip-sync/index.ts'
+import {poseAt} from '../../../packages/lip-sync/index.ts'
 const synth=window.speechSynthesis
 export const supported=!!synth&&!!window.SpeechSynthesisUtterance
 export function useBrowserVoice(lang:Language){

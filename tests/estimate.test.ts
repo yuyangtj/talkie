@@ -1,7 +1,8 @@
+import {examples} from '../apps/demo/src/examples.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {estimate} from '../src/estimate.ts'
-import {validate,poseAt} from '../src/speech.ts'
+import {estimate} from '../packages/lip-sync/index.ts'
+import {validate,poseAt} from '../packages/lip-sync/index.ts'
 test('word offsets reference original UTF-16 indices, with punctuation pauses',()=>{
  const text='  Bob,   move five blue boats!'
  const {words,cues}=estimate(text)
@@ -13,7 +14,7 @@ test('word offsets reference original UTF-16 indices, with punctuation pauses',(
 test('input with no English spelling leaves mouth at rest',()=>{
  assert.deepEqual(estimate('...').cues,[])
 })
-import {examples,viseme} from '../src/estimate.ts'
+import {viseme} from '../packages/lip-sync/index.ts'
 test('practice phrases have complete built-in guides',()=>{
  for(const lang of ['sv','en'] as const)for(const text of examples[lang]){
   const plan=estimate(text,lang)

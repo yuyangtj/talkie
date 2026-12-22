@@ -1,5 +1,13 @@
 # Talkie • Svenska and English
 
+## Two examples, one motion library
+
+- [Talkie](apps/demo/src) uses React, speech playback and layered SVG characters. Download [Talkie-Svenska.html](dist/Talkie-Svenska.html) to use it locally.
+- [Signal](apps/mini) animates a robot directly with SVG and a timer. Download [Signal.html](dist/Signal.html) or open /apps/mini/ on the development or production server.
+- [The lip-sync library](packages/lip-sync) handles pronunciation, timing, pose mapping and interpolation. It has no runtime dependencies. Both scenes import its TypeScript entry point.
+
+## Practice
+
 Open dist/Talkie-Svenska.html directly in Chrome. Choose Svenska or English, select a matching voice, edit the text and press Speak. The two languages keep separate drafts. Use Silent preview if no suitable voice is installed. For a first exercise, select “Bil, by, bu, bo.” and compare iː, yː, ʉː and uː in Mouth only mode. Click any sound to hold its shape. Auto sync releases the hold. Try 0.6× for slower playback.
 
 Practice phrases include broad IPA guides without stress or pitch accent. The colon-like ː indicates length. Words marked with * use rough spelling rules and may be incorrect. The diagrams approximate lip posture in two dimensions, including protrusion and compression. They cannot show internal tongue position accurately.
@@ -66,17 +74,17 @@ For an installed Google Chrome use CHROME=1 npm run browser. The suite covers 39
 
 ## Add a character
 
-The shared stage in src/Character.tsx places a fixed body beneath the moving head. No mouth hides the lip layer. Mouth only enlarges the same artwork five times. All characters share the geometry in src/Mouth.tsx. The pure motionAt function in src/motion.ts converts audio time into eight normalized values. Interpolation uses smoothstep with a default 65 ms transition, limited to 48% on either side of a cue. Full closures reserve the whole cue for lip contact. Gaps stay silent. A seek evaluates the new instant without relying on any previous frame.
+The shared stage in apps/demo/src/Character.tsx places a fixed body beneath the moving head. No mouth hides the lip layer. Mouth only enlarges the same artwork five times. All characters share the geometry in apps/demo/src/Mouth.tsx. The pure motionAt function in packages/lip-sync/motion.ts converts audio time into eight normalized values. Interpolation uses smoothstep with a default 65 ms transition, limited to 48% on either side of a cue. Full closures reserve the whole cue for lip contact. Gaps stay silent. A seek evaluates the new instant without relying on any previous frame.
 
-1. Copy src/characters/Emma.tsx to a new character file. Draw Body, Head, Eyes and Brows in the shared 480 by 390 coordinate system. Leave the mouth out of the head. Use React.useId for reusable SVG clips so the thumbnails stay independent.
-2. Add the character name to src/characters/config.json with mouth coordinates [x, y, scale], eyeY for blinks, two background colors, and a style object copied from an existing character. Set lip, inside, teeth and tongue colors, lip thickness, width and height multipliers and corner softness. 
-3. Import the module into src/Character.tsx and include it in cast. The selector and shape inspector populate automatically. Run npm run check and npm run build. Inspect each pose at half speed.
+1. Copy apps/demo/src/characters/Emma.tsx to a new character file. Draw Body, Head, Eyes and Brows in the shared 480 by 390 coordinate system. Leave the mouth out of the head. Use React.useId for reusable SVG clips so the thumbnails stay independent.
+2. Add the character name to apps/demo/src/characters/config.json with mouth coordinates [x, y, scale], eyeY for blinks, two background colors, and a style object copied from an existing character. Set lip, inside, teeth and tongue colors, lip thickness, width and height multipliers and corner softness. 
+3. Import the module into apps/demo/src/Character.tsx and include it in cast. The selector and shape inspector populate automatically. Run npm run check and npm run build. Inspect each pose at half speed.
 
 The characters share one voice and one audio clock. Choosing another character never triggers synthesis. The cartoon interpolates Bézier geometry with independent idle movement. There is no facial mesh deformation.
 
-“Bob made five blue paper boats.” was synthesized locally with eSpeak NG via phonemizer 1.2.1 using en-us, rate 142 and pitch 62. The generated mono PCM recording includes 180 ms of leading and 280 ms of trailing padding. No synthesis engine is bundled. Timing was marked from the waveform, checked against the transcript and reviewed by listening at normal and half speed. Times include padding. Replace all three files in src/sample together if changing the take.
+“Bob made five blue paper boats.” was synthesized locally with eSpeak NG via phonemizer 1.2.1 using en-us, rate 142 and pitch 62. The generated mono PCM recording includes 180 ms of leading and 280 ms of trailing padding. No synthesis engine is bundled. Timing was marked from the waveform, checked against the transcript and reviewed by listening at normal and half speed. Times include padding. Replace all three files in apps/demo/src/sample together if changing the take.
 
-Implement SpeechProvider in src/player.ts or import another implementation there. Return the recording Blob, matching transcript and validated sorted nonoverlapping cue intervals in seconds. Pass the abort signal to the network request. Replace the remote provider in speak. Keep the audio clock and poseAt unchanged. For another server provider, keep the same POST /api/speech JSON response and normalize IDs in the adapter.
+Implement SpeechProvider in apps/demo/src/player.ts or import another implementation there. Return the recording Blob, matching transcript and validated sorted nonoverlapping cue intervals in seconds. Pass the abort signal to the network request. Replace the remote provider in speak. Keep the audio clock and poseAt unchanged. For another server provider, keep the same POST /api/speech JSON response and normalize IDs in the adapter.
 
 ## Verification notes
 

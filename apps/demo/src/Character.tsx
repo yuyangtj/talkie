@@ -2,9 +2,9 @@ import React from 'react'
 import * as Emma from './characters/Emma'
 import * as Pippin from './characters/Pippin'
 import config from './characters/config.json'
-import type {Pose} from './speech'
+import type {Pose} from '../../../packages/lip-sync/index.ts'
 import {Mouth,type Style} from './Mouth'
-import {targets,type Motion} from './motion'
+import {targets,type Motion} from '../../../packages/lip-sync/index.ts'
 export const cast={Emma,Pippin}
 export type Name=keyof typeof cast
 export type Mode='full'|'base'|'lips'

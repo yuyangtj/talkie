@@ -1,5 +1,6 @@
+import type {SpeechClip,SpeechProvider} from './clip'
 import {useEffect,useRef,useState} from 'react'
-import {duration,poseAt,validate,type Cue,type Pose,type SpeechClip,type SpeechProvider} from './speech.ts'
+import {duration,poseAt,validate,type Cue,type Pose} from '../../../packages/lip-sync/index.ts'
 import wav from './sample/sample.wav?inline'
 import transcript from './sample/sample.txt?raw'
 import cues from './sample/cues.json'

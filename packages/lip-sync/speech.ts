@@ -1,8 +1,6 @@
 export const poses=['rest','closed','teeth','mid','open','round','pucker','bite','tongue','wide','front','central','rounded'] as const
 export type Pose=typeof poses[number]
 export type Cue={start:number,end:number,pose:Pose}
-export type SpeechClip={audio:Blob,cues:Cue[],transcript:string}
-export interface SpeechProvider { synthesize(text:string,signal:AbortSignal):Promise<SpeechClip> }
 export function validate(cues:Cue[]){
   let last=0
   if(!Array.isArray(cues))throw Error('Missing cues')
