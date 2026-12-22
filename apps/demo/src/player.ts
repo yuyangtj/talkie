@@ -1,25 +1,19 @@
-import type {SpeechClip,SpeechProvider} from './clip'
+import {parseClip,type SpeechClip,type SpeechProvider} from './clip'
 import {useEffect,useRef,useState} from 'react'
-import {duration,poseAt,validate,type Cue,type Pose} from '../../../packages/lip-sync/index.ts'
+import {poseAt,type Cue,type Pose} from '../../../packages/lip-sync/index.ts'
 import wav from './sample/sample.wav?inline'
 import transcript from './sample/sample.txt?raw'
 import cues from './sample/cues.json'
 
-function blob(s:string){
-  const bytes=Uint8Array.from(atob(s),x=>x.charCodeAt(0))
-  return new Blob([bytes],{type:'audio/wav'})
-}
-export const sample={audio:blob(wav.split(',')[1]),transcript:transcript.trim(),cues:validate(cues as Cue[])}
+export const sample=parseClip({audioBase64:wav.split(',')[1],mimeType:'audio/wav',transcript:transcript.trim(),cues:cues as Cue[]})
 export const bundled:SpeechProvider={async synthesize(){return sample}}
 const remote:SpeechProvider={
  async synthesize(text,signal){
    const response=await fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal})
    if(!response.ok)throw Error(response.status===429?'Speech quota reached.':response.status===504?'Request timed out.':'Custom speech unavailable.')
    const data=await response.json()
-   const audio=blob(data.audioBase64)
-   const length=duration(new Uint8Array(await audio.arrayBuffer()))
-   if(data.mimeType!=='audio/wav'||data.transcript!==text||!validate(data.cues).some(c=>c.pose!=='rest')||data.cues.at(-1).end>length+.001)throw Error('Invalid speech response.')
-   return {audio,cues:data.cues,transcript:text}
+   if(data.transcript!==text)throw Error('Invalid speech response.')
+   return parseClip(data)
  }
 }
 export function usePlayer(){
@@ -68,6 +62,20 @@ export function usePlayer(){
    if(c!==current.current)load(c)
    audio.currentTime=0;sync();void play()
  }
+ async function importClip(file:File){
+   stop()
+   const id=serial.current
+   statusTo('Preparing')
+   try{
+     if(file.size>12000000)throw Error()
+     const clip=parseClip(JSON.parse(await file.text()))
+     if(id!==serial.current)return
+     load(clip)
+     statusTo('Ready')
+   }catch{
+     if(id===serial.current){statusTo('Ready');fail('Choose a valid Talkie JSON clip under 12 MB.')}
+   }
+ }
  async function speak(text:string){
    stop()
    const id=serial.current,controller=new AbortController()
@@ -96,7 +104,7 @@ export function usePlayer(){
      audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url.current)
    }
  },[])
- return {rate(value:number){audio.defaultPlaybackRate=value;audio.playbackRate=value},pose,status,clip,time,length,error,stop,speak,replay,play,
+ return {rate(value:number){audio.defaultPlaybackRate=value;audio.playbackRate=value},pose,status,clip,time,length,error,stop,speak,replay,play,importClip,
  pause(){interrupt();sync();statusTo('Paused')},
  seek(t:number){audio.currentTime=t;sync();if(audio.paused)statusTo('Paused')}}
 }
