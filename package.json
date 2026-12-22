@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --experimental-strip-types server.ts",
-    "build": "vite build && vite build apps/mini --outDir ../../dist/mini --base ./ --emptyOutDir && node inline.mjs",
+    "build": "vite build && vite build apps/mini --outDir ../../dist/mini --base ./ --emptyOutDir && vite build apps/lab --outDir ../../dist/lab --base ./ --emptyOutDir && node inline.mjs",
     "start": "node --experimental-strip-types server.ts --prod",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
