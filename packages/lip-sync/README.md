@@ -35,3 +35,11 @@ Open /apps/lab/ and choose Audio aligned for a comparison. For custom recordings
     ffmpeg -f s16le -ar 24000 -ac 1 -i speech.pcm speech.wav
 
 Run node --experimental-strip-types --test tests/align.test.ts to compare closure timing on the sample. This is a development fixture, not an independent evaluation.
+
+## Experimental motion model
+
+In the timing lab choose Learned motion. A small ridge regression predicts eight movement values using local energy and zero-crossing features. It trains on just the first 1.4 seconds of the sample. The output is useful for experimentation and cannot reliably distinguish phones or guarantee closure. The default motion renderer stays deterministic.
+
+Call trainMotion with an array of {pcm, rate, cues} triples using the same sample rate throughout. Save the returned model as JSON and pass it to predictMotion(model, pcm, rate) to obtain a function of seconds. Use monophonic float samples. Each recording may be up to 60 seconds. Training labels are synthesized from the annotated poses, with no facial tracking data. Context extends 60 ms into the future.
+
+Run node --experimental-strip-types --test tests/model.test.ts for a held-out check on the last two words of the same take. The rest baseline predicts a closed jaw at all times. This comparison does not establish an improvement over the text or alignment methods.
