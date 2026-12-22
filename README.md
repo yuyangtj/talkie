@@ -89,3 +89,7 @@ Implement SpeechProvider in apps/demo/src/player.ts or import another implementa
 ## Verification notes
 
 Unit tests, TypeScript, production build and simulated DOM playback passed locally. Browser launch and loopback listening were blocked in the build environment. WebKit was missing. A fresh npm install could not be verified offline. Azure was tested with a mock only. Browser speech controls were exercised with a mock. Actual voice audio was not verified.
+
+## Timing lab
+
+Run npm run dev and open http://127.0.0.1:5173/apps/lab/ or run npm run build and open dist/Timing.html. Compare the six-word sample with its manual annotations. The baseline uses the known start and end to isolate internal drift. Adjacent closures count as one. Onsets are paired in order only when counts agree. This single fixture cannot establish accuracy across voices.

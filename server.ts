@@ -39,8 +39,8 @@ createServer(async(req,res)=>{
    finally{clearTimeout(timeout)}
    return
  }
- if(req.url==='/apps/mini/'&&!vite){
-   const html=await readFile('dist/Signal.html').catch(()=>null)
+ if((req.url==='/apps/mini/'||req.url==='/apps/lab/')&&!vite){
+   const html=await readFile(req.url==='/apps/lab/'?'dist/Timing.html':'dist/Signal.html').catch(()=>null)
    if(!html)return send(404,{})
    res.writeHead(200,{'Content-Type':'text/html'})
    res.end(html)
