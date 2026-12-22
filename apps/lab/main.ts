@@ -1,4 +1,4 @@
-import {align,estimate,speechMotionAt,poseAt,validate,type Cue} from '../../packages/lip-sync/index.ts'
+import {trainMotion,predictMotion,type Model,align,estimate,speechMotionAt,poseAt,validate,type Cue} from '../../packages/lip-sync/index.ts'
 import sample from '../demo/src/sample/sample.wav?inline'
 import transcript from '../demo/src/sample/sample.txt?raw'
 import annotations from '../demo/src/sample/cues.json'
@@ -17,6 +17,8 @@ let predicted=plan.cues.map(c=>({...c,start:at(c.start),end:at(c.end)}))
 get('#line').textContent=transcript
 audio.src=sample
 let pcm=new Float32Array(0)
+let model:Model|undefined
+let learned:ReturnType<typeof predictMotion>|undefined
 let aligned:Cue[]=[]
 let custom=false
 let frame=0
@@ -31,15 +33,17 @@ function draw(){
  const x=(s:number)=>s*w/d
  const cues=track.selectedIndex===2?aligned:track.selectedIndex===1?ref:predicted
  const seconds=Number(blend.value)/1000
- const move=(s:number)=>speechMotionAt(cues,s,seconds)
+ const useModel=track.selectedIndex===3&&!!learned
+ blend.disabled=useModel
+ const move=(s:number)=>useModel?learned!(s):speechMotionAt(cues,s,seconds)
  const m=move(t)
  const mouth=get('ellipse')
  mouth.setAttribute('rx',String(32*m.width))
  mouth.setAttribute('ry',String(1.7+18*m.jaw))
  get('#ms').textContent=blend.value+' ms'
- get('#readout').textContent=t.toFixed(3)+' s · '+poseAt(cues,t)
+ get('#readout').textContent=t.toFixed(3)+' s · '+(useModel?'learned jaw '+m.jaw.toFixed(2):poseAt(cues,t))
  const score=custom?null:benchmark(cues,ref)
- get('#score').textContent=score?score.count+' closure onsets · mean absolute error '+score.mean.toFixed(1)+' ms · maximum '+score.max.toFixed(1)+' ms':custom?'No reference annotations for this recording':'Closure counts differ'
+ get('#score').textContent=useModel?'Learned motion • word and phone rows show the text estimate':score?score.count+' closure onsets · mean absolute error '+score.mean.toFixed(1)+' ms · maximum '+score.max.toFixed(1)+' ms':custom?'No reference annotations for this recording':'Closure counts differ'
  ctx.font='12px system-ui'
  ctx.fillStyle='#87b5dd'
  for(let i=0;i<w;i++){
@@ -95,6 +99,13 @@ async function decode(file?:File){
    for(let i=0;i<mono.length;i++)mono[i]+=data[i]/buffer.numberOfChannels
  }
  const result=align(mono,buffer.sampleRate,next.cues)
+ if(!file){
+   model=trainMotion([{pcm:mono.slice(0,Math.round(1.4*buffer.sampleRate)),rate:buffer.sampleRate,cues:ref.filter(c=>c.end<=1.4)}])
+ }
+ if(model){
+   learned=predictMotion(model,mono,buffer.sampleRate)
+   track.options[3].disabled=false
+ }
  pcm=mono
  aligned=result
  track.options[2].disabled=false
@@ -123,4 +134,5 @@ get('#run').onclick=()=>{
  decode(file).catch(report)
 }
 get('#reset').onclick=()=>location.reload()
-decode().catch(report)
+get<HTMLButtonElement>('#run').disabled=true
+decode().catch(report).finally(()=>{get<HTMLButtonElement>('#run').disabled=false})
