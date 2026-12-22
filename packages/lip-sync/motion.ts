@@ -29,7 +29,10 @@ function mix(a:Motion,b:Motion,t:number):Motion{
 // Use both sides of each boundary. Take the entire transition out of
 // the open side for bilabial closures. Never extrapolate through silence.
 export function motionAt(cues:Cue[],time:number,seconds=.065):Motion{
- const index=cues.findIndex(c=>time>=c.start&&time<c.end)
+ return sample(cues,time,seconds,cues.findIndex(c=>time>=c.start&&time<c.end))
+}
+
+function sample(cues:Cue[],time:number,seconds:number,index:number):Motion{
  if(index<0)return targets.rest
  const c=cues[index],current=targets[c.pose]
  if(seconds<=0||c.pose==='rest')return current
@@ -55,17 +58,25 @@ export function motionAt(cues:Cue[],time:number,seconds=.065):Motion{
 
 // Anticipate the upcoming vowel with the outer lips while keeping contact.
 // Blend back into the ordinary release curve as the jaw opens.
-export function speechMotionAt(cues:Cue[],time:number,seconds=.065){
-  const base=motionAt(cues,time,seconds)
-  if(seconds<=0)return base
+export function speechMotionAt(cues:Cue[],time:number,seconds=.065,
+  timing:{jaw?:number,lips?:number,detail?:number}={}){
   const i=cues.findIndex(c=>time>=c.start&&time<c.end)
-  if(i<0)return base
+  if(i<0||seconds<=0)return sample(cues,time,seconds,i)
+  function duration(value:number){
+    if(!Number.isFinite(value)||value<0)throw RangeError('Invalid transition multiplier')
+    return seconds*value
+  }
+  const lips=duration(timing.lips??1)
+  const jaw=sample(cues,time,duration(timing.jaw??1.4),i)
+  const detail=sample(cues,time,duration(timing.detail??.55),i)
+  const base={...sample(cues,time,lips,i),jaw:jaw.jaw,teeth:detail.teeth,tongue:detail.tongue}
+  if(!lips)return base
   const closed=cues[i].pose==='closed'?i:i-1
   const lip=cues[closed],vowel=cues[closed+1]
   if(lip?.pose!=='closed'||!vowel||lip.end!==vowel.start)return base
   if(!['wide','front','central','rounded','pucker','round','mid','open'].includes(vowel.pose))return base
   const onset=Math.min(.09,lip.end-lip.start)
-  const release=Math.min(seconds,.48*(vowel.end-vowel.start))
+  const release=Math.min(lips,.48*(vowel.end-vowel.start))
   const phase=time<lip.end?(lip.end-time)/onset:(time-lip.end)/release
   if(phase>=1)return base
   const amount=.48*(1-phase*phase*(3-2*phase))

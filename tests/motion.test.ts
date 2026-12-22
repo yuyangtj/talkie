@@ -49,3 +49,14 @@ test('no anticipation across silence or in stepped mode',()=>{
  pair[1].start=.1
  assert.deepEqual(speechMotionAt(pair,.09,0),targets.closed)
 })
+test('jaw and tongue timing can vary independently and never break lip contact',()=>{
+ const cues:Cue[]=[{pose:'closed',start:0,end:.2},{pose:'tongue',start:.2,end:.5}]
+ const normal=speechMotionAt(cues,.23)
+ const faster=speechMotionAt(cues,.23,.065,{jaw:.3})
+ assert.ok(faster.jaw>normal.jaw)
+ assert.equal(faster.tongue,normal.tongue)
+ assert.ok(normal.tongue>faster.jaw)
+ for(let t=0;t<.2;t+=.001)assert.equal(speechMotionAt(cues,t).jaw,0)
+ assert.deepEqual(speechMotionAt(cues,.23,0),targets.tongue)
+ assert.throws(()=>speechMotionAt(cues,.23,.065,{detail:-1}))
+})
