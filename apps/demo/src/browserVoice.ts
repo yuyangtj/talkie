@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {estimate,type Language} from '../../../packages/lip-sync/index.ts'
+import {speechClock,estimate,type Language} from '../../../packages/lip-sync/index.ts'
 import {poseAt} from '../../../packages/lip-sync/index.ts'
 const synth=window.speechSynthesis
 export const supported=!!synth&&!!window.SpeechSynthesisUtterance
@@ -12,6 +12,7 @@ export function useBrowserVoice(lang:Language){
  const voice=voices.find(v=>v.voiceURI===uri)??voices[0]
  const [rate,speed]=useState(.8),[status,statusTo]=useState('Ready'),[error,fail]=useState('')
  const [clip,setClip]=useState(()=>estimate('')),[time,setTime]=useState(0)
+ const clock=useRef(speechClock())
  const active=useRef<SpeechSynthesisUtterance|null>(null)
  const frame=useRef(0),origin=useRef(0),paused=useRef<number|null>(null),timer=useRef(0)
  const silent=useRef(false),limit=useRef(0),running=useRef(false)
@@ -41,7 +42,7 @@ export function useBrowserVoice(lang:Language){
  },[])
  function tick(){
    if(!running.current||paused.current!==null)return
-   const t=Math.max(0,(performance.now()-origin.current)*rate/1000)
+   const t=clock.current.read((performance.now()-origin.current)/1000)
    if(silent.current&&t>=limit.current){finish();return}
    setTime(t)
    frame.current=requestAnimationFrame(tick)
@@ -53,6 +54,7 @@ export function useBrowserVoice(lang:Language){
    limit.current=planned.cues.at(-1)?.end??0
    function start(){
      clearTimeout(timer.current)
+     clock.current=speechClock(rate)
      origin.current=performance.now()
      running.current=true
      setClip(planned);statusTo('Playing');tick()
@@ -69,7 +71,7 @@ export function useBrowserVoice(lang:Language){
    u.onboundary=e=>{
      if(active.current!==u||paused.current!==null||e.name==='sentence')return
      const word=planned.words.find(w=>w.index===e.charIndex)
-     if(word)origin.current=performance.now()-word.start*1000/rate
+     if(word&&running.current)clock.current.anchor((performance.now()-origin.current)/1000,word.start)
    }
    u.onend=()=>{if(active.current===u)finish()}
    u.onerror=e=>{if(active.current===u)finish('Voice failed ('+e.error+'). Try another voice or silent preview.')}
