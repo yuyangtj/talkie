@@ -29,8 +29,13 @@ export async function prepare(text:string,language:Language,signal:AbortSignal){
  return parseClip(data)
 }
 
-export async function runReply(reply:Reply,language:Language,signal:AbortSignal,
+export function runReply(reply:Reply,language:Language,signal:AbortSignal,
  play:(clip:SpeechClip)=>Promise<void>,synthesize=prepare){
+ return queueReply(reply,language,signal,play,synthesize)
+}
+
+export async function queueReply<T>(reply:Reply,language:Language,signal:AbortSignal,
+ play:(clip:T)=>Promise<void>,synthesize:(text:string,language:Language,signal:AbortSignal)=>Promise<T>){
  const lines=sentences(reply,language)
  async function next(){
    const item=await lines.next()
@@ -38,7 +43,7 @@ export async function runReply(reply:Reply,language:Language,signal:AbortSignal,
    return item.done?null:synthesize(item.value,language,signal)
  }
  try{
-   let clip:SpeechClip|null=await next()
+   let clip:T|null=await next()
    if(!clip)throw Error('Enter a reply first.')
    while(clip){
      signal.throwIfAborted()

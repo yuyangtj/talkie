@@ -9,6 +9,30 @@ try{
  page.setDefaultTimeout(8000)
  await page.addInitScript(()=>{
    window.starts=[]
+   const request=window.fetch
+   window.aborts=0
+   window.fetch=(url,options)=>{
+     if(url==='/api/assistant/stream')options.signal.addEventListener('abort',()=>window.aborts++)
+     return request(url,options)
+   }
+   const start=AudioBufferSourceNode.prototype.start
+   window.scheduled=[]
+   AudioBufferSourceNode.prototype.start=function(at){
+     if(!window.scheduled.length){
+       const meter=this.context.createAnalyser()
+       window.meter=meter
+       const values=new Float32Array(meter.fftSize)
+       const check=()=>{
+         meter.getFloatTimeDomainData(values)
+         if(values.some(x=>Math.abs(x)>.01))window.voiced=performance.now()-window.begin
+         else if(meter.context.state==='running')requestAnimationFrame(check)
+       }
+       requestAnimationFrame(check)
+     }
+     this.connect(window.meter)
+     window.scheduled.push(performance.now()-window.begin+1000*(at-this.context.currentTime))
+     return start.call(this,at)
+   }
    const Native=window.Audio
    window.Audio=class extends Native{
      constructor(){
@@ -21,6 +45,38 @@ try{
  const button=name=>page.getByRole('button',{name,exact:true})
  await button('Assistant').click()
  const reply=page.getByLabel('Assistant reply')
+ const provider=page.getByLabel('Speech provider')
+ assert.equal(await provider.inputValue(),'gemini')
+ for(const [lang,text] of [['Svenska','Jag tänkte att vi kunde ta en fika efter jobbet.'],['English','Would you like me to open your notes while you wait?']]){
+   await button(lang).click()
+   await reply.fill(text)
+   await page.evaluate(()=>{
+     performance.clearResourceTimings()
+     window.scheduled=[]
+     window.voiced=undefined
+     window.begin=performance.now()
+     document.querySelector('.voice .primary').click()
+   })
+   await page.getByText('Playing',{exact:true}).waitFor()
+   await page.waitForFunction(()=>Number(document.querySelector('[data-jaw]')?.dataset.jaw)>0)
+   await page.getByText('Finished',{exact:true}).waitFor()
+   const timing=await page.evaluate(()=>{
+     const resource=performance.getEntriesByType('resource').find(t=>t.name.endsWith('/api/assistant/stream'))
+     return {first:Math.round(resource.responseStart-window.begin),play:Math.round(window.scheduled[0]),
+       voiced:Math.round(window.voiced),end:Math.round(resource.responseEnd-window.begin),chunks:window.scheduled.length}
+   })
+   console.log(lang,'Gemini first bytes, scheduled playback, response end (ms)',timing)
+   assert.ok(timing.chunks>1&&timing.play<timing.end&&timing.voiced<timing.end)
+ }
+ await page.evaluate(()=>{window.scheduled=[];void window.talkie.speak('This sentence should be interrupted before the entire response has been sent to the browser.','en')})
+ await page.getByText('Playing',{exact:true}).waitFor()
+ await button('Stop').click()
+ await page.getByText('Stopped',{exact:true}).waitFor()
+ const stopped=await page.evaluate(()=>window.scheduled.length)
+ await page.waitForTimeout(500)
+ assert.equal(await page.evaluate(()=>window.scheduled.length),stopped)
+ assert.equal(await page.evaluate(()=>window.aborts),1)
+ await provider.selectOption('cloud')
  for(const [lang,text] of [['Svenska','Jag vill köpa en blå bil.'],['English','Your coffee is ready. How are you?']]){
    await button(lang).click()
    await reply.fill(text)

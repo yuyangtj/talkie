@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {poseAt,type Language} from '../../../packages/lip-sync/index.ts'
 import type {SpeechClip} from './clip'
-import {runReply,type Reply} from './assistant'
+import {playStream,prepareStream} from './stream'
+import {queueReply,runReply,type Reply} from './assistant'
 
 const idle={status:'Ready',time:0,clip:{transcript:'',cues:[],audio:new Blob()} as SpeechClip,error:''}
 export function useAssistant(){
@@ -13,7 +14,7 @@ export function useAssistant(){
    current.current=null
    set({...idle,status:'Stopped'})
  }
- async function speak(reply:Reply,language:Language){
+ async function speak(reply:Reply,language:Language,stream=false){
    current.current?.abort()
    const controller=new AbortController()
    current.current=controller
@@ -48,8 +49,21 @@ export function useAssistant(){
      })
    }
    const cancelled=new Promise<void>(resolve=>signal.addEventListener('abort',()=>resolve(),{once:true}))
+   let context:AudioContext|undefined
+   async function streaming(){
+     const ctx=context=new AudioContext({latencyHint:'interactive'})
+     await ctx.resume()
+     signal.throwIfAborted()
+     await queueReply(reply,language,signal,async chunk=>{
+       await playStream(ctx,chunk,signal,(clip,time)=>{
+         set({clip,time,status:time<0?'Preparing':'Playing',error:''})
+       })
+       if(!signal.aborted)set({...idle,status:'Preparing'})
+     },prepareStream)
+   }
    try{
-     await Promise.race([runReply(reply,language,signal,play),cancelled])
+     const playback=stream?streaming():runReply(reply,language,signal,play)
+     await Promise.race([playback,cancelled])
      if(!signal.aborted)set({...idle,status:'Finished'})
    }catch(error){
      if(!signal.aborted){
@@ -57,7 +71,10 @@ export function useAssistant(){
        set({...idle,error:error instanceof Error?error.message:'Unable to speak.'})
        throw error
      }
-   }finally{if(current.current===controller)current.current=null}
+   }finally{
+     if(context)void context.close()
+     if(current.current===controller)current.current=null
+   }
  }
  useEffect(()=>()=>current.current?.abort(),[])
  return {...state,pose:poseAt(state.clip.cues,state.time),speak,stop,pause:stop}

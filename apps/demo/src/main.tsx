@@ -46,6 +46,9 @@ function App(){
  const [browser,switchMode]=useState(true)
  const assistant=useAssistant()
  const [cloud,setCloud]=useState(false)
+ const [gemini,setGemini]=useState(false)
+ const [stream,setStream]=useState(false)
+ const available=cloud||gemini
  const [chat,setChat]=useState(false)
  const [reply,setReply]=useState({sv:'Hej! Hur mår du?',en:'Hello! How are you?'})
  const active=chat?assistant:browser?v:p
@@ -64,21 +67,21 @@ function App(){
  const pose=override||active.pose
  const movement=override||!smooth||active.status==='Stopped'||active.status==='Finished'||active.status==='Ready'?targets[pose]:speechMotionAt(active.clip.cues,active.time)
  useEffect(()=>{
-   if(location.protocol!=='file:')fetch('/api/status').then(r=>r.json()).then(r=>{setOnline(r.available===true);setCloud(r.google===true)}).catch(()=>{})
+   if(location.protocol!=='file:')fetch('/api/status').then(r=>r.json()).then(r=>{setOnline(r.available===true);setCloud(r.google===true);setGemini(r.gemini===true);setStream(r.gemini===true)}).catch(()=>{})
    document.documentElement.style.setProperty('--blink', (3+Math.random()*2)+'s')
  },[])
  function openAssistant(){
    v.stop();p.stop();auto();switchMode(false);setChat(true)
  }
  useEffect(()=>{
-   if(!cloud)return
+   if(!available)return
    window.talkie={stop:assistant.stop,speak:(line,language)=>{
      if(language!=='sv'&&language!=='en')return Promise.reject(Error('Use sv or en.'))
      openAssistant();changeLang(language)
-     return assistant.speak(line,language)
+     return assistant.speak(line,language,stream)
    }}
    return ()=>{delete window.talkie}
- },[cloud])
+ },[available,stream])
  function auto(){setOverride('');inspect(-1)}
  return <main>
  <header><b><span>✳</span> Talkie</b><small>SVENSKA  /  ENGLISH</small></header>
@@ -104,18 +107,23 @@ function App(){
  <div className="sources">
  <button aria-pressed={browser} onClick={()=>{if(!browser){assistant.stop();setChat(false);p.stop();auto();switchMode(true)}}}>Practice</button>
  <button aria-pressed={!browser&&!chat} onClick={()=>{if(browser||chat){assistant.stop();setChat(false);v.stop();auto();switchMode(false)}}}>{online?'Recordings & Azure':'Recordings'}</button>
- {cloud&&<button aria-pressed={chat} onClick={openAssistant}>Assistant</button>}
+ {available&&<button aria-pressed={chat} onClick={openAssistant}>Assistant</button>}
  </div>
  {chat?<div className="voice">
  <div className="lang">{(['sv','en'] as const).map(l=><button key={l} aria-pressed={l===lang} onClick={()=>{assistant.stop();auto();changeLang(l)}}>{l==='sv'?'Svenska':'English'}</button>)}</div>
- <textarea aria-label="Assistant reply" lang={lang} value={reply[lang]} onChange={e=>setReply({...reply,[lang]:e.target.value})}/>
+ <label>Speech provider
+ <select value={stream?'gemini':'cloud'} onChange={e=>{assistant.stop();auto();setStream(e.target.value==='gemini')}}>
+ {gemini&&<option value="gemini">Gemini · Kore · Streaming</option>}
+ {cloud&&<option value="cloud">Cloud TTS · Standard A · Word marks</option>}
+ </select></label>
+ <textarea aria-label="Assistant reply"  lang={lang} value={reply[lang]} onChange={e=>setReply({...reply,[lang]:e.target.value})}/>
  <div className="controls">
- <button className="primary" disabled={!reply[lang].trim()} onClick={()=>{auto();void assistant.speak(reply[lang],lang).catch(()=>{})}}>{busy||playing?'Replace':'▶ Speak'}</button>
+ <button className="primary" disabled={!reply[lang].trim()} onClick={()=>{auto();void assistant.speak(reply[lang],lang,stream).catch(()=>{})}}>{busy||playing?'Replace':'▶ Speak'}</button>
  <button disabled={!playing&&!busy} onClick={()=>{auto();assistant.stop()}}>Stop</button>
  </div>
  {playing&&<p className="quote">{assistant.clip.transcript}</p>}
  <Interruption active={playing||busy} stop={assistant.stop}/>
- <footer role="status">{assistant.error||'Each sentence is sent to Google Cloud Text-to-Speech. Spell out numbers.'}</footer>
+ <footer role="status">{assistant.error||('Each sentence is sent to '+(stream?'Gemini TTS':'Google Cloud Text-to-Speech')+'. Spell out numbers.')}</footer>
  </div>:browser?<div className="voice">
  <div className="lang">{(['sv','en'] as const).map(l=><button key={l} aria-pressed={l===lang} onClick={()=>{v.stop();auto();changeLang(l)}}>{l==='sv'?'Svenska':'English'}</button>)}</div>
  <label>Voice
