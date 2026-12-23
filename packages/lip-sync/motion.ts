@@ -94,6 +94,15 @@ function influence(distance:number,radius:number){
  return x*x*x*(10+x*(6*x-15))
 }
 
+// Consonants that need contact cap the jaw while neighboring vowels blend in.
+// P, B and M hold for the whole cue. F and V rest the upper teeth on the lower
+// lip around the middle of the cue. S, Z, T, D and N only narrow the teeth.
+const holds:Partial<Record<Pose,{jaw:number,core:number,release:number}>>={
+ closed:{jaw:0,core:1,release:.09},
+ bite:{jaw:targets.bite.jaw,core:.5,release:.08},
+ teeth:{jaw:.34,core:0,release:.07}
+}
+
 // Outer lips follow overlapping vowel gestures. The jaw, teeth and tongue
 // can articulate a short consonant without pulling the lips to a new shape.
 export function naturalMotionAt(cues:Cue[],time:number):Motion{
@@ -103,13 +112,20 @@ export function naturalMotionAt(cues:Cue[],time:number):Motion{
  let first=index,last=index
  while(first>0&&cues[first].start>time-reach&&cues[first-1].end===cues[first].start&&cues[first-1].pose!=='rest')first--
  while(last+1<cues.length&&cues[last].end<time+reach&&cues[last+1].start===cues[last].end&&cues[last+1].pose!=='rest')last++
- let lipWeight=0,detailWeight=0,contact=Infinity
+ let lipWeight=0,detailWeight=0,limit=1,bite=0
  let width=0,round=0,smile=0,protrusion=0,compression=0,jaw=0,teeth=0,tongue=0
  for(let i=first;i<=last;i++){
    const {pose,start,end}=cues[i]
    const m=targets[pose]
    const a=start-time,b=end-time
-   if(pose==='closed')contact=Math.min(contact,Math.max(0,a,-b))
+   const hold=holds[pose]
+   if(hold){
+     const margin=(end-start)*(1-hold.core)/2
+     const x=Math.min(1,Math.max(0,a+margin,margin-b)/hold.release)
+     const open=x*x*(3-2*x)
+     limit=Math.min(limit,hold.jaw+(1-hold.jaw)*open)
+     if(pose==='bite')bite=Math.max(bite,1-open)
+   }
    const strength=pose==='teeth'||pose==='tongue' ? .22 : pose==='closed' ? .45 : 1
    const lip=strength*(influence(b,reach)-influence(a,reach))
    const detail=influence(b,.115)-influence(a,.115)
@@ -124,12 +140,11 @@ export function naturalMotionAt(cues:Cue[],time:number):Motion{
    teeth+=detail*m.teeth
    tongue+=detail*m.tongue
  }
- const limit=Math.min(1,contact/.09)
  const out={
    width:width/lipWeight,round:round/lipWeight,smile:smile/lipWeight,
    protrusion:protrusion/lipWeight,compression:compression/lipWeight,
-   jaw:Math.min(jaw/detailWeight,limit*limit*(3-2*limit)),
-   teeth:teeth/detailWeight,tongue:tongue/detailWeight
+   jaw:Math.min(jaw/detailWeight,limit),
+   teeth:teeth/detailWeight+bite*Math.max(0,targets.bite.teeth-teeth/detailWeight),tongue:tongue/detailWeight
  }
  const rest=Math.min(time-cues[first].start,cues[last].end-time)
  return rest<.09?mix(targets.rest,out,rest/.09):out

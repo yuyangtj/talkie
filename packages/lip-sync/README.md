@@ -24,6 +24,8 @@ Use speechMotionAt for the character scenes. It anticipates adjacent vowels duri
 
 The optional fourth argument to speechMotionAt sets independent transition multipliers. Defaults are 1.4 for jaw, 1 for lips and 0.55 for detail (teeth and tongue). Zero selects steps for that group. The timing lab slider scales all three together. The defaults are tunable animation choices.
 
+The character scenes use naturalMotionAt. It blends overlapping sounds, keeps P, B and M fully closed, brings F and V to lip and teeth contact and limits the jaw during S, Z, T, D and N.
+
 ## Pronunciation data
 
 en-lexicon.ts holds about 12,000 common English words from the CMU Pronouncing Dictionary (BSD license, see LICENSE-cmudict). Keep that notice when redistributing. Run npm run lexicon to regenerate it. Swedish uses a short list of common irregular words plus spelling rules, so compounds, loanwords and names may still be wrong. The returned word source is practice, dictionary, eSpeak or estimated.

@@ -114,3 +114,20 @@ test('a short tongue cue between rounded vowels keeps the lips rounded',()=>{
  assert.ok(m.round>.8)
  assert.ok(m.tongue>.4)
 })
+
+test('F and V reach lip to teeth contact between open vowels, S only narrows the jaw',()=>{
+ for(const length of [.05,.08,.14]){
+   const around=(pose:Cue['pose']):Cue[]=>[{pose:'open',start:0,end:.25},{pose,start:.25,end:.25+length},{pose:'open',start:.25+length,end:.6}]
+   const middle=.25+length/2
+   const bite=naturalMotionAt(around('bite'),middle)
+   assert.ok(bite.jaw<=targets.bite.jaw)
+   assert.ok(bite.teeth>=targets.bite.teeth)
+   const teeth=naturalMotionAt(around('teeth'),middle).jaw
+   assert.ok(teeth<=.34&&teeth>=targets.teeth.jaw)
+   // The vowels still open, and the contact never causes a visible jump.
+   assert.ok(naturalMotionAt(around('bite'),.12).jaw>.9)
+   for(let t=.01;t<.59;t+=.001){
+     assert.ok(Math.abs(naturalMotionAt(around('bite'),t).jaw-naturalMotionAt(around('bite'),t+.001).jaw)<.025)
+   }
+ }
+})
