@@ -9,15 +9,18 @@
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "browser": "node tests/browser.mjs",
+    "lexicon": "node scripts/build-lexicon.mjs",
     "google": "node --experimental-strip-types google.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
+    "cmu-pronouncing-dictionary": "3.0.0",
     "playwright": "1.66.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
+    "subtlex-word-frequencies": "2.0.0",
     "typescript": "7.1.2",
     "vite": "6.4.6"
   },

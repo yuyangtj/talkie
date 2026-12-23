@@ -43,3 +43,20 @@ test('Swedish char indices and optional engine fallback',()=>{
  assert.equal(word.phones[1].cue.pose,'front')
  assert.equal(estimate('fyr','sv').words[0].source,'estimated')
 })
+
+const guide=(text:string,lang:'sv'|'en')=>estimate(text,lang).words.map(w=>w.phones.map(p=>p.ipa).join(''))
+test('everyday English comes from the dictionary, with contractions and possessives',()=>{
+ const {words}=estimate("The people would like coffee, right? Don’t! It's John's time.")
+ assert.ok(words.every(w=>w.source!=='estimated'))
+ assert.deepEqual(guide('the like right time','en'),['ðə','laɪk','ɹaɪt','taɪm'])
+ assert.deepEqual(guide("don’t don't John's Kate's",'en'),['doʊnt','doʊnt','dʒɑnz','keɪts'])
+ assert.equal(estimate('zorble').words[0].source,'estimated')
+ assert.deepEqual(guide('constructor','en'),guide('Constructor','en'))
+})
+test('Swedish spelling rules keep NG, soften only initial K and G, and lengthen open vowels',()=>{
+ assert.deepEqual(guide('sjunger fika söker blått köper sjuka','sv'),['ɧɵŋːɛr','fiːka','søːkɛr','blɔtː','ɕøːpɛr','ɧʉːka'])
+})
+test('function words are shorter than content words with the same number of sounds',()=>{
+ const length=(word:string)=>estimate(word).cues.at(-1)!.end
+ assert.ok(length('the')<length('go')*.8)
+})

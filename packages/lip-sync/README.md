@@ -16,13 +16,17 @@ function frame(seconds: number) {
 
 Prepare once per utterance. Call frame with elapsed seconds from your audio or animation clock. Seeking requires no reset. Motion contains normalized jaw, width, round, smile, teeth, tongue, protrusion and compression values. Each renderer controls geometry and colors.
 
-English and Swedish use separate dictionaries and spelling rules in en.ts and sv.ts. An optional third argument to estimate supplies setVoice and textToIpa. Practice words take precedence. The returned words include UTF-16 offsets for browser events and a source flag. Timings are estimates.
+English and Swedish use separate dictionaries and spelling rules in en.ts and sv.ts. An optional third argument to estimate supplies setVoice and textToIpa. Practice words take precedence, then the bundled English dictionary, then the optional engine, then spelling rules. The returned words include UTF-16 offsets for browser events and a source flag. Timings are estimates.
 
 For aligned input, map one IPA sound at a time through viseme, then pass ordered {start, end, pose} records to validate. Times are seconds, start inclusive and end exclusive. Gaps return rest. motionAt accepts a third parameter for transition duration in seconds. Use zero for stepped playback. The package needs no DOM, audio device or React runtime.
 
 Use speechMotionAt for the character scenes. It anticipates adjacent vowels during P, B and M while the jaw stays closed. Compare bil, by, bu and bo at slow speed. The simpler motionAt remains available for baseline comparisons.
 
 The optional fourth argument to speechMotionAt sets independent transition multipliers. Defaults are 1.4 for jaw, 1 for lips and 0.55 for detail (teeth and tongue). Zero selects steps for that group. The timing lab slider scales all three together. The defaults are tunable animation choices.
+
+## Pronunciation data
+
+en-lexicon.ts holds about 12,000 common English words from the CMU Pronouncing Dictionary (BSD license, see LICENSE-cmudict). Keep that notice when redistributing. Run npm run lexicon to regenerate it. Swedish uses a short list of common irregular words plus spelling rules, so compounds, loanwords and names may still be wrong. The returned word source is practice, dictionary, eSpeak or estimated.
 
 ## Align a generated recording
 
