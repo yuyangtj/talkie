@@ -110,7 +110,8 @@ const yielding=.3
 
 // Outer lips follow overlapping vowel gestures. The jaw, teeth and tongue
 // can articulate a short consonant without pulling the lips to a new shape.
-export function naturalMotionAt(cues:Cue[],time:number):Motion{
+// Gain scales the jaw with loudness. Contact limits still apply afterwards.
+export function naturalMotionAt(cues:Cue[],time:number,gain=1):Motion{
  const index=cues.findIndex(c=>time>=c.start&&time<c.end)
  if(index<0||cues[index].pose==='rest')return targets.rest
  const reach=.145
@@ -148,7 +149,7 @@ export function naturalMotionAt(cues:Cue[],time:number):Motion{
  const out={
    width:width/lipWeight,round:round/lipWeight,smile:smile/lipWeight,
    protrusion:protrusion/lipWeight,compression:compression/lipWeight,
-   jaw:Math.min(jaw/detailWeight,limit),
+   jaw:Math.min(jaw/detailWeight*gain,limit),
    teeth:teeth/detailWeight+bite*Math.max(0,targets.bite.teeth-teeth/detailWeight),tongue:tongue/detailWeight
  }
  const rest=Math.min(time-cues[first].start,cues[last].end-time)
@@ -160,11 +161,11 @@ export function naturalMotionAt(cues:Cue[],time:number):Motion{
 export function streamingMotion(){
  let previous:Cue[]|undefined
  let last=targets.rest,from=last,changed=-Infinity
- return (cues:Cue[],time:number)=>{
+ return (cues:Cue[],time:number,gain=1)=>{
    if(time<0){previous=undefined;changed=-Infinity;return last=targets.rest}
    if(previous&&previous!==cues){from=last;changed=time}
    previous=cues
-   const target=naturalMotionAt(cues,time)
+   const target=naturalMotionAt(cues,time,gain)
    const phase=(time-changed)/.09
    // A revision can reveal a pause under the playhead. Ease into that too.
    if(phase>=1||phase<0)return last=target
