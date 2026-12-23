@@ -1,3 +1,6 @@
+import {Interruption} from './Interruption'
+import {useAssistant} from './useAssistant'
+import type {Reply} from './assistant'
 import {examples} from './examples'
 import React,{memo,useEffect,useMemo,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -7,11 +10,14 @@ import {poses,type Pose} from '../../../packages/lip-sync/index.ts'
 import config from './characters/config.json'
 import {Appearance} from './Appearance'
 import {Mouth} from './Mouth'
-import {speechMotionAt,targets} from '../../../packages/lip-sync/index.ts'
+import {naturalMotionAt,targets} from '../../../packages/lip-sync/index.ts'
 import {useBrowserVoice,supported} from './browserVoice'
 import {estimate,type Language,type Engine} from '../../../packages/lip-sync/index.ts'
 import './style.css'
 
+declare global {
+ interface Window {talkie?:{speak:(reply:Reply,language:Language)=>Promise<void>,stop:()=>void}}
+}
 const Face=memo(Character)
 function App(){
  const [lang,changeLang]=useState<Language>('sv')
@@ -38,7 +44,14 @@ function App(){
    }catch{message('Download unavailable. Built-in guide active.')}
  }
  const [browser,switchMode]=useState(true)
- const active=browser?v:p
+ const assistant=useAssistant()
+ const [cloud,setCloud]=useState(false)
+ const [gemini,setGemini]=useState(false)
+ const [stream,setStream]=useState(false)
+ const available=cloud||gemini
+ const [chat,setChat]=useState(false)
+ const [reply,setReply]=useState({sv:'Hej! Hur mår du?',en:'Hello! How are you?'})
+ const active=chat?assistant:browser?v:p
  const busy=active.status==='Preparing',playing=active.status==='Playing'
 
  const [name,choose]=useState<Name>('Emma')
@@ -52,11 +65,24 @@ function App(){
  const [styles,save]=useState(()=>Object.fromEntries(Object.entries(config).map(([k,v])=>[k,v.style])))
  const appearance=styles[name]
  const pose=override||active.pose
- const movement=override||!smooth||active.status==='Stopped'||active.status==='Finished'||active.status==='Ready'?targets[pose]:speechMotionAt(active.clip.cues,active.time)
+ const movement=override||!smooth||active.status==='Stopped'||active.status==='Finished'||active.status==='Ready'?targets[pose]
+   :chat&&assistant.motion?assistant.motion:naturalMotionAt(active.clip.cues,active.time)
  useEffect(()=>{
-   if(location.protocol!=='file:')fetch('/api/status').then(r=>r.json()).then(r=>setOnline(r.available===true)).catch(()=>{})
+   if(location.protocol!=='file:')fetch('/api/status').then(r=>r.json()).then(r=>{setOnline(r.available===true);setCloud(r.google===true);setGemini(r.gemini===true);setStream(r.gemini===true)}).catch(()=>{})
    document.documentElement.style.setProperty('--blink', (3+Math.random()*2)+'s')
  },[])
+ function openAssistant(){
+   v.stop();p.stop();auto();switchMode(false);setChat(true)
+ }
+ useEffect(()=>{
+   if(!available)return
+   window.talkie={stop:assistant.stop,speak:(line,language)=>{
+     if(language!=='sv'&&language!=='en')return Promise.reject(Error('Use sv or en.'))
+     openAssistant();changeLang(language)
+     return assistant.speak(line,language,stream)
+   }}
+   return ()=>{delete window.talkie}
+ },[available,stream])
  function auto(){setOverride('');inspect(-1)}
  return <main>
  <header><b><span>✳</span> Talkie</b><small>SVENSKA  /  ENGLISH</small></header>
@@ -78,12 +104,28 @@ function App(){
  <section className="desk">
  <div className="cast">{(Object.keys(cast) as Name[]).map(n=><button key={n} aria-pressed={n===name} onClick={()=>choose(n)}>{n}</button>)}</div>
  <h1>Meet {name}<span>.</span></h1>
- {!supported&&<footer>Speech unavailable here. Try silent preview or open in Chrome.</footer>}
+ {browser&&!supported&&<footer>Speech unavailable here. Try silent preview or open in Chrome.</footer>}
  <div className="sources">
- <button aria-pressed={browser} onClick={()=>{if(!browser){p.stop();auto();switchMode(true)}}}>Practice</button>
- <button aria-pressed={!browser} onClick={()=>{if(browser){v.stop();auto();switchMode(false)}}}>{online?'Recordings & Azure':'Recordings'}</button>
+ <button aria-pressed={browser} onClick={()=>{if(!browser){assistant.stop();setChat(false);p.stop();auto();switchMode(true)}}}>Practice</button>
+ <button aria-pressed={!browser&&!chat} onClick={()=>{if(browser||chat){assistant.stop();setChat(false);v.stop();auto();switchMode(false)}}}>{online?'Recordings & Azure':'Recordings'}</button>
+ {available&&<button aria-pressed={chat} onClick={openAssistant}>Assistant</button>}
  </div>
- {browser?<div className="voice">
+ {chat?<div className="voice">
+ <div className="lang">{(['sv','en'] as const).map(l=><button key={l} aria-pressed={l===lang} onClick={()=>{assistant.stop();auto();changeLang(l)}}>{l==='sv'?'Svenska':'English'}</button>)}</div>
+ <label>Speech provider
+ <select value={stream?'gemini':'cloud'} onChange={e=>{assistant.stop();auto();setStream(e.target.value==='gemini')}}>
+ {gemini&&<option value="gemini">Gemini · Kore · Streaming</option>}
+ {cloud&&<option value="cloud">Cloud TTS · Standard A · Word marks</option>}
+ </select></label>
+ <textarea aria-label="Assistant reply"  lang={lang} value={reply[lang]} onChange={e=>setReply({...reply,[lang]:e.target.value})}/>
+ <div className="controls">
+ <button className="primary" disabled={!reply[lang].trim()} onClick={()=>{auto();void assistant.speak(reply[lang],lang,stream).catch(()=>{})}}>{busy||playing?'Replace':'▶ Speak'}</button>
+ <button disabled={!playing&&!busy} onClick={()=>{auto();assistant.stop()}}>Stop</button>
+ </div>
+ {playing&&<p className="quote">{assistant.clip.transcript}</p>}
+ <Interruption active={playing||busy} stop={assistant.stop}/>
+ <footer role="status">{assistant.error||('Each sentence is sent to '+(stream?'Gemini TTS':'Google Cloud Text-to-Speech')+'. Spell out numbers.')}</footer>
+ </div>:browser?<div className="voice">
  <div className="lang">{(['sv','en'] as const).map(l=><button key={l} aria-pressed={l===lang} onClick={()=>{v.stop();auto();changeLang(l)}}>{l==='sv'?'Svenska':'English'}</button>)}</div>
  <label>Voice
  <select disabled={!v.voices.length} value={v.voice?.voiceURI??''} onChange={e=>{v.stop();auto();v.select(e.target.value)}}>
@@ -136,11 +178,11 @@ function App(){
  </>}
  <div className="meters">{(['jaw','width','round','protrusion','compression'] as const).map(key=><div key={key}>{key==="protrusion"?"forward":key==="compression"?"press":key}<div><i style={{transform:'scaleX('+movement[key]+')'}}/></div></div>)}</div>
  <div className="hint"><button className="sync" aria-pressed={!override} onClick={auto}>Auto sync</button><footer aria-live="polite">{mode==='base'?'Mouth layer hidden.':override?'Manual pose. Press play or Auto sync to follow the audio.':edit?'Edits apply to '+name+' for this session.':'Choose a shape to pause and inspect it.'}</footer></div>
- {!browser&&online?<details open><summary>Write a line</summary>
+ {!browser&&!chat&&online?<details open><summary>Write a line</summary>
  <textarea aria-label="English text" maxLength={300} value={azureText} onChange={e=>setAzure(e.target.value)}/>
  <div className="row"><small>{azureText.length} / 300</small><button className="primary" disabled={!azureText.trim()} onClick={()=>{auto();p.speak(azureText)}}>{busy?'Replace':'Speak'}　→</button></div>
  </details>:null}
- {!browser&&<footer role="status">{p.error|| (busy?'Preparing speech…':online?'Custom text is sent to Azure Speech.':p.clip===sample?'English sample • Annotated timing.':'Local recording • Embedded timing.')}</footer>}
+ {!browser&&!chat&&<footer role="status">{p.error|| (busy?'Preparing speech…':online?'Custom text is sent to Azure Speech.':p.clip===sample?'English sample • Annotated timing.':'Local recording • Embedded timing.')}</footer>}
  </section></article></main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

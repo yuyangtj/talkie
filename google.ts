@@ -19,17 +19,59 @@ async function post(service:string,url:string,headers:Record<string,string>,body
 }
 
 type Step={type:string,content?:{type:string,data?:string}[]}
+const interactions='https://generativelanguage.googleapis.com/v1beta/interactions'
+function geminiBody(text:string,lang:Language){
+ const style=lang==='sv'?'Natural conversational Swedish from Sweden':'Natural conversational American English'
+ return {
+   model:process.env.GEMINI_TTS_MODEL||'gemini-3.8-flash-lite-tts',
+   store:false,
+   input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style}]}]}],
+   generation_config:{speech_config:[{voice:'Kore'}]}
+ }
+}
+
+// Consume the upstream SSE stream here. Only decoded mono PCM leaves the server.
+export async function* geminiAudio(text:string,lang:Language,key:string,signal:AbortSignal,request=fetch){
+ if(!key)throw Error('Set GEMINI_TTS_API_KEY')
+ const response=await request(interactions,{
+   method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+   body:JSON.stringify({...geminiBody(text,lang),stream:true,response_format:{type:'audio'}}),
+   signal,redirect:'error'
+ })
+ if(!response.ok||!response.body)throw Error('Gemini TTS returned HTTP '+response.status)
+ let pending='',total=0
+ const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+ try{
+   while(true){
+     const {done,value}=await reader.read()
+     pending+=value??''
+     if(pending.length>4000000)throw Error('Oversized speech event')
+     const events=pending.split(/\r?\n\r?\n/)
+     pending=done?'':events.pop()!
+     for(const event of events){
+       const data=event.split(/\r?\n/).filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n')
+       if(!data||data==='[DONE]')continue
+       const item=JSON.parse(data)
+       if(item.event_type==='interaction.completed'&&item.interaction?.status==='completed'&&total)return
+       if(item.error||item.event_type==='error'||item.event_type==='interaction.failed')throw Error('Speech generation failed')
+       if(item.event_type!=='step.delta'||item.delta?.type!=='audio')continue
+       const {mime_type,data:encoded}=item.delta
+       if(mime_type!=='audio/l16'||typeof encoded!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
+         throw Error('Unsupported speech stream')
+       const pcm=Buffer.from(encoded,'base64')
+       total+=pcm.length
+       if(!pcm.length||pcm.length%2||total>24000*2*60)throw Error('Invalid PCM size')
+       yield pcm
+     }
+     if(done)throw Error('Incomplete speech stream')
+   }
+ }finally{await reader.cancel().catch(()=>{})}
+}
+
 export async function synthesize(text:string,lang:Language,key:string,request=fetch){
  if(!key)throw Error('Set GEMINI_TTS_API_KEY')
- const style=lang==='sv'?'Natural conversational Swedish from Sweden':'Natural conversational American English'
- const result=await post('Gemini TTS','https://generativelanguage.googleapis.com/v1beta/interactions',
-   {'x-goog-api-key':key},{
-     model:process.env.GEMINI_TTS_MODEL||'gemini-3.8-flash-lite-tts',
-     store:false,
-     input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style}]}]}],
-     response_format:{type:'audio',mime_type:'audio/wav'},
-     generation_config:{speech_config:[{voice:'Kore'}]}
-   },request)
+ const result=await post('Gemini TTS',interactions,{'x-goog-api-key':key},
+   {...geminiBody(text,lang),response_format:{type:'audio',mime_type:'audio/wav'}},request)
  const steps:Step[]=result.steps??[]
  const data=steps.filter(s=>s.type==='model_output').flatMap(s=>s.content??[]).findLast(c=>c.type==='audio')?.data
  if(!data)throw Error('Gemini returned no audio')

@@ -86,3 +86,69 @@ export function speechMotionAt(cues:Cue[],time:number,seconds=.065,
   }
   return result
 }
+
+// Smooth integral of a bell-shaped influence curve. Subtracting the two
+// edges gives each phone a weight proportional to the time it occupies.
+function influence(distance:number,radius:number){
+ const x=Math.max(0,Math.min(1,.5+.5*distance/radius))
+ return x*x*x*(10+x*(6*x-15))
+}
+
+// Outer lips follow overlapping vowel gestures. The jaw, teeth and tongue
+// can articulate a short consonant without pulling the lips to a new shape.
+export function naturalMotionAt(cues:Cue[],time:number):Motion{
+ const index=cues.findIndex(c=>time>=c.start&&time<c.end)
+ if(index<0||cues[index].pose==='rest')return targets.rest
+ const reach=.145
+ let first=index,last=index
+ while(first>0&&cues[first].start>time-reach&&cues[first-1].end===cues[first].start&&cues[first-1].pose!=='rest')first--
+ while(last+1<cues.length&&cues[last].end<time+reach&&cues[last+1].start===cues[last].end&&cues[last+1].pose!=='rest')last++
+ let lipWeight=0,detailWeight=0,contact=Infinity
+ let width=0,round=0,smile=0,protrusion=0,compression=0,jaw=0,teeth=0,tongue=0
+ for(let i=first;i<=last;i++){
+   const {pose,start,end}=cues[i]
+   const m=targets[pose]
+   const a=start-time,b=end-time
+   if(pose==='closed')contact=Math.min(contact,Math.max(0,a,-b))
+   const strength=pose==='teeth'||pose==='tongue' ? .22 : pose==='closed' ? .45 : 1
+   const lip=strength*(influence(b,reach)-influence(a,reach))
+   const detail=influence(b,.115)-influence(a,.115)
+   lipWeight+=lip
+   detailWeight+=detail
+   width+=lip*m.width
+   round+=lip*m.round
+   smile+=lip*m.smile
+   protrusion+=lip*m.protrusion
+   compression+=lip*m.compression
+   jaw+=detail*m.jaw
+   teeth+=detail*m.teeth
+   tongue+=detail*m.tongue
+ }
+ const limit=Math.min(1,contact/.09)
+ const out={
+   width:width/lipWeight,round:round/lipWeight,smile:smile/lipWeight,
+   protrusion:protrusion/lipWeight,compression:compression/lipWeight,
+   jaw:Math.min(jaw/detailWeight,limit*limit*(3-2*limit)),
+   teeth:teeth/detailWeight,tongue:tongue/detailWeight
+ }
+ const rest=Math.min(time-cues[first].start,cues[last].end-time)
+ return rest<.09?mix(targets.rest,out,rest/.09):out
+}
+
+// Streaming alignment can revise the current phone mid-frame. Ease from
+// the last displayed position when a new timeline replaces the estimate.
+export function streamingMotion(){
+ let previous:Cue[]|undefined
+ let last=targets.rest,from=last,changed=-Infinity
+ return (cues:Cue[],time:number)=>{
+   if(time<0){previous=undefined;changed=-Infinity;return last=targets.rest}
+   if(previous&&previous!==cues){from=last;changed=time}
+   previous=cues
+   const target=naturalMotionAt(cues,time)
+   const phase=(time-changed)/.08
+   if(target===targets.rest||phase>=1||phase<0)return last=target
+   const frame=mix(from,target,phase)
+   if(target.jaw===0)frame.jaw=0
+   return last=frame
+ }
+}

@@ -20,6 +20,36 @@ Chrome provides speech playback. The app estimates mouth movement from shared ph
 
 For comparison, choose **Recordings** and press **Play sample**. Pause during “five,” drag back to 0.49 seconds to see closed lips or forward to 1.34 for the rounded “blue,” then resume. Replay starts the selected clip again. Stop returns to rest. The file embeds React, artwork, cues and audio. No account or network is needed for sample playback.
 
+## Speak an assistant reply
+
+Set `GEMINI_TTS_API_KEY` in the server environment or ignored `.env` file for streaming, or configure Google Cloud as described below. Keep keys out of browser code. Run `npm ci`, then `npm run build` and `npm start`. Open http://127.0.0.1:5173 and choose **Assistant**. Pick Swedish or English, type a reply and press **Speak**. This tab appears only on a configured server. Opening the standalone HTML file still supports offline practice and recordings.
+
+The **Speech provider** selector lists the configured providers. Each sentence is sent to the selected provider and can incur charges.
+
+- **Gemini · Kore · Streaming** is selected by default when configured. The server requests Gemini 3.8 Flash-Lite TTS and forwards 24 kHz mono PCM as it arrives. The browser schedules playback once it has 120 ms of audio or the complete shorter utterance. This is a buffer size, not a fixed delay. The mouth follows the Web Audio clock and rests during gaps. The engine starts with predicted sounds, fits the incoming audio prefix every 200 ms for the first five seconds of audio, and refines the remaining playback using the complete waveform. Early timing is approximate and can shift as more audio arrives.
+- **Cloud TTS · Standard A · Word marks** uses the complete WAV and synthesis marks for local alignment on the server. Select this option for word-level timing guidance or if Gemini reaches its quota. Talkie never retries a failed sentence with another provider automatically.
+
+The browser prepares at most one more sentence during playback. **Stop** and **Replace** cancel playback and pending requests. Google may already have processed a cancelled request.
+
+The page exposes a browser API after the Assistant tab becomes available. A browser may require a user gesture before the first playback.
+
+```js
+await window.talkie.speak('Hej! Hur mår du?', 'sv')
+
+// A local assistant can yield complete sentences as they become available.
+async function* reply() {
+  yield 'Good morning!'
+  yield 'Your coffee is ready.'
+}
+await window.talkie.speak(reply(), 'en')
+```
+
+Call `window.talkie.stop()` from your own speech-start handler to interrupt. The promise resolves on completion or cancellation and rejects on errors. Pass complete sentences of up to 300 characters each, with numbers spelled out. Buffer individual LLM tokens into sentences before yielding. This app speaks supplied text and does not include an LLM.
+
+**Interrupt with microphone** is optional. While enabled in the Assistant tab it monitors volume locally without uploading or saving microphone audio. Sustained sound can interrupt playback, including background noise or the speakers themselves. Use headphones. Uncheck it or switch tabs within Talkie to release the microphone.
+
+For an opt-in live browser test with the server running, run `CHROME=1 node tests/assistant-browser.mjs`. It requires both providers, makes three requests to each, checks for a non-silent Web Audio signal before Gemini finishes, and tests cancellation and simulated microphone interruption. These times exclude physical speaker latency.
+
 ## Generate a clip with Google Cloud Text-to-Speech
 
 Run `npm ci` with Node 22.13+ from this repository. Enable Cloud Text-to-Speech in a billed project. Each synthesis request sends your text to Google and can incur charges. The default CLI uses one synthesis request per line. It needs no Gemini key or Speech-to-Text access.
