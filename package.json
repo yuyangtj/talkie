@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "browser": "node tests/browser.mjs",
     "lexicon": "node scripts/build-lexicon.mjs",
+    "browser:stream": "node tests/stream-browser.mjs",
     "google": "node --experimental-strip-types google.ts"
   },
   "devDependencies": {
