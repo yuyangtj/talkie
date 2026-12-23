@@ -20,6 +20,31 @@ Chrome provides speech playback. The app estimates mouth movement from shared ph
 
 For comparison, choose **Recordings** and press **Play sample**. Pause during “five,” drag back to 0.49 seconds to see closed lips or forward to 1.34 for the rounded “blue,” then resume. Replay starts the selected clip again. Stop returns to rest. The file embeds React, artwork, cues and audio. No account or network is needed for sample playback.
 
+## Speak an assistant reply
+
+Configure Google Cloud as described below, then run `npm run build` and `npm start`. Open http://127.0.0.1:5173 and choose **Assistant**. Pick Swedish or English, type a reply and press **Speak**. This tab appears only on a configured server. Opening the standalone HTML file still supports offline practice and recordings.
+
+Each sentence goes to Google Cloud Text-to-Speech for a billable synthesis request. The server reuses authentication, aligns the resulting WAV locally and returns a clip. The browser starts playback while preparing at most one more sentence. **Stop** and **Replace** cancel playback and pending requests. Google may already have processed a cancelled request.
+
+The page exposes a browser API after the Assistant tab becomes available. A browser may require a user gesture before the first playback.
+
+```js
+await window.talkie.speak('Hej! Hur mår du?', 'sv')
+
+// A local assistant can yield complete sentences as they become available.
+async function* reply() {
+  yield 'Good morning!'
+  yield 'Your coffee is ready.'
+}
+await window.talkie.speak(reply(), 'en')
+```
+
+Call `window.talkie.stop()` from your own speech-start handler to interrupt. The promise resolves on completion or cancellation and rejects on errors. Pass complete sentences of up to 300 characters each, with numbers spelled out. Buffer individual LLM tokens into sentences before yielding. This app speaks supplied text and does not include an LLM.
+
+**Interrupt with microphone** is optional. While enabled in the Assistant tab it monitors volume locally without uploading or saving microphone audio. Sustained sound can interrupt playback, including background noise or the speakers themselves. Use headphones. Uncheck it or switch tabs within Talkie to release the microphone.
+
+For an opt-in live browser test with the server running, run `CHROME=1 node tests/assistant-browser.mjs`. It synthesizes three sentences, times the browser's playing events, and tests interruption with synthetic microphone input.
+
 ## Generate a clip with Google Cloud Text-to-Speech
 
 Run `npm ci` with Node 22.13+ from this repository. Enable Cloud Text-to-Speech in a billed project. Each synthesis request sends your text to Google and can incur charges. The default CLI uses one synthesis request per line. It needs no Gemini key or Speech-to-Text access.
