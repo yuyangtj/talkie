@@ -10,7 +10,7 @@ import {poses,type Pose} from '../../../packages/lip-sync/index.ts'
 import config from './characters/config.json'
 import {Appearance} from './Appearance'
 import {Mouth} from './Mouth'
-import {speechMotionAt,targets} from '../../../packages/lip-sync/index.ts'
+import {naturalMotionAt,targets} from '../../../packages/lip-sync/index.ts'
 import {useBrowserVoice,supported} from './browserVoice'
 import {estimate,type Language,type Engine} from '../../../packages/lip-sync/index.ts'
 import './style.css'
@@ -65,7 +65,8 @@ function App(){
  const [styles,save]=useState(()=>Object.fromEntries(Object.entries(config).map(([k,v])=>[k,v.style])))
  const appearance=styles[name]
  const pose=override||active.pose
- const movement=override||!smooth||active.status==='Stopped'||active.status==='Finished'||active.status==='Ready'?targets[pose]:speechMotionAt(active.clip.cues,active.time)
+ const movement=override||!smooth||active.status==='Stopped'||active.status==='Finished'||active.status==='Ready'?targets[pose]
+   :chat&&assistant.motion?assistant.motion:naturalMotionAt(active.clip.cues,active.time)
  useEffect(()=>{
    if(location.protocol!=='file:')fetch('/api/status').then(r=>r.json()).then(r=>{setOnline(r.available===true);setCloud(r.google===true);setGemini(r.gemini===true);setStream(r.gemini===true)}).catch(()=>{})
    document.documentElement.style.setProperty('--blink', (3+Math.random()*2)+'s')

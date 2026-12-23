@@ -60,3 +60,35 @@ test('jaw and tongue timing can vary independently and never break lip contact',
  assert.deepEqual(speechMotionAt(cues,.23,0),targets.tongue)
  assert.throws(()=>speechMotionAt(cues,.23,.065,{detail:-1}))
 })
+
+import {naturalMotionAt,streamingMotion} from '../packages/lip-sync/index.ts'
+
+test('short phones influence lip width without a full pose change',()=>{
+ const cues:Cue[]=[{pose:'round',start:0,end:.2},{pose:'wide',start:.2,end:.22},{pose:'round',start:.22,end:.5}]
+ const width=naturalMotionAt(cues,.21).width
+ assert.ok(width>targets.round.width)
+ assert.ok(width<(targets.wide.width+targets.round.width)/2)
+ assert.equal(speechMotionAt(cues,.21).width,targets.wide.width)
+})
+
+test('natural movement preserves closures, rests and deterministic seeking',()=>{
+ for(const cue of sample.filter(c=>c.pose==='closed')){
+   for(let t=cue.start;t<cue.end;t+=.001)assert.equal(naturalMotionAt(sample,t).jaw,0)
+ }
+ const cues:Cue[]=[{pose:'open',start:0,end:.18},{pose:'wide',start:.19,end:.4}]
+ assert.deepEqual(naturalMotionAt(cues,.185),targets.rest)
+ assert.deepEqual(naturalMotionAt(cues,.16),naturalMotionAt(cues.slice(0,1),.16))
+})
+
+test('stream updates blend from the last displayed lips while preserving contact',()=>{
+ const sampleFrame=streamingMotion()
+ const a:Cue[]=[{pose:'open',start:0,end:1}]
+ const b:Cue[]=[{pose:'wide',start:0,end:1}]
+ const last=sampleFrame(a,.3)
+ assert.deepEqual(sampleFrame(b,.31),last)
+ const halfway=sampleFrame(b,.35)
+ assert.ok(halfway.width>last.width&&halfway.width<targets.wide.width)
+ assert.deepEqual(sampleFrame(b,.4),naturalMotionAt(b,.4))
+ assert.equal(sampleFrame([{pose:'closed',start:0,end:1}],.41).jaw,0)
+ assert.deepEqual(sampleFrame(b,-1),targets.rest)
+})

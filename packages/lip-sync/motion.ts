@@ -86,3 +86,59 @@ export function speechMotionAt(cues:Cue[],time:number,seconds=.065,
   }
   return result
 }
+
+// Average neighbouring poses on the audio timeline. A brief phone influences
+// the movement without requiring a full excursion to its target and back.
+export function naturalMotionAt(cues:Cue[],time:number):Motion{
+ const index=cues.findIndex(c=>time>=c.start&&time<c.end)
+ if(index<0||cues[index].pose==='rest')return targets.rest
+ // Find pauses and lip closures within the smoothing window.
+ let contact=Infinity,left=-Infinity,right=Infinity
+ for(const direction of [-1,1]){
+   for(let j=index;;j+=direction){
+     const cue=cues[j]
+     if(cue.pose==='closed')contact=Math.min(contact,Math.max(0,cue.start-time,time-cue.end))
+     const edge=direction<0?cue.start:cue.end
+     if(Math.abs(edge-time)>.08)break
+     const next=cues[j+direction]
+     if(!next||next.pose==='rest'||(direction<0?next.end:next.start)!==edge){
+       if(direction<0)left=edge
+       else right=edge
+       break
+     }
+   }
+ }
+ const keys=Object.keys(targets.rest) as (keyof Motion)[]
+ const out={...targets.rest}
+ for(const key of keys)out[key]=0
+ // Symmetric triangular window so the peak of a vowel stays on its beat.
+ for(let i=-6;i<=6;i++){
+   const t=time+i*.012
+   const frame=t<=left||t>=right?targets.rest:speechMotionAt(cues,t,.06,{detail:1})
+   const weight=(7-Math.abs(i))/49
+   for(const key of keys)out[key]+=frame[key]*weight
+ }
+ // Ease into full lip contact on p/b/m without shifting the audio.
+ const limit=Math.min(1,contact/.08)
+ out.jaw=Math.min(out.jaw,limit*limit*(3-2*limit))
+ const rest=Math.min(time-left,right-time)
+ return rest<.08?mix(targets.rest,out,rest/.08):out
+}
+
+// Streaming alignment can revise the current phone mid-frame. Ease from
+// the last displayed position when a new timeline replaces the estimate.
+export function streamingMotion(){
+ let previous:Cue[]|undefined
+ let last=targets.rest,from=last,changed=-Infinity
+ return (cues:Cue[],time:number)=>{
+   if(time<0){previous=undefined;changed=-Infinity;return last=targets.rest}
+   if(previous&&previous!==cues){from=last;changed=time}
+   previous=cues
+   const target=naturalMotionAt(cues,time)
+   const phase=(time-changed)/.08
+   if(target===targets.rest||phase>=1||phase<0)return last=target
+   const frame=mix(from,target,phase)
+   if(target.jaw===0)frame.jaw=0
+   return last=frame
+ }
+}

@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
-import {poseAt,type Language} from '../../../packages/lip-sync/index.ts'
+import {poseAt,streamingMotion,type Motion,type Language} from '../../../packages/lip-sync/index.ts'
 import type {SpeechClip} from './clip'
 import {playStream,prepareStream} from './stream'
 import {queueReply,runReply,type Reply} from './assistant'
 
-const idle={status:'Ready',time:0,clip:{transcript:'',cues:[],audio:new Blob()} as SpeechClip,error:''}
+const idle={motion:undefined as Motion|undefined,status:'Ready',time:0,clip:{transcript:'',cues:[],audio:new Blob()} as SpeechClip,error:''}
 export function useAssistant(){
  const [state,set]=useState(idle)
  const [audio]=useState(()=>new Audio())
@@ -25,7 +25,7 @@ export function useAssistant(){
        const url=URL.createObjectURL(clip.audio)
        let frame=0
        function tick(){
-         set({clip,time:audio.currentTime,status:'Playing',error:''})
+         set({motion:undefined,clip,time:audio.currentTime,status:'Playing',error:''})
          frame=requestAnimationFrame(tick)
        }
        function clean(){
@@ -55,8 +55,9 @@ export function useAssistant(){
      await ctx.resume()
      signal.throwIfAborted()
      await queueReply(reply,language,signal,async chunk=>{
+       const motion=streamingMotion()
        await playStream(ctx,chunk,signal,(clip,time)=>{
-         set({clip,time,status:time<0?'Preparing':'Playing',error:''})
+         set({motion:motion(clip.cues,time),clip,time,status:time<0?'Preparing':'Playing',error:''})
        })
        if(!signal.aborted)set({...idle,status:'Preparing'})
      },prepareStream)
