@@ -165,10 +165,11 @@ export function streamingMotion(){
    if(previous&&previous!==cues){from=last;changed=time}
    previous=cues
    const target=naturalMotionAt(cues,time)
-   const phase=(time-changed)/.08
-   if(target===targets.rest||phase>=1||phase<0)return last=target
+   const phase=(time-changed)/.09
+   // A revision can reveal a pause under the playhead. Ease into that too.
+   if(phase>=1||phase<0)return last=target
    const frame=mix(from,target,phase)
-   if(target.jaw===0)frame.jaw=0
+   if(target.jaw===0&&target!==targets.rest)frame.jaw=0
    return last=frame
  }
 }

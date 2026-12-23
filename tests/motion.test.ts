@@ -146,3 +146,16 @@ test('K, G, H and NG follow the neighboring vowels without an extra jaw flap',()
  assert.ok(at('pucker').round>.85)
  assert.ok(at('open').jaw<targets.open.jaw)
 })
+
+test('a pause revealed by a stream update closes the mouth gradually',()=>{
+ const sampleFrame=streamingMotion()
+ const open=sampleFrame([{pose:'open',start:0,end:1}],.3).jaw
+ const paused:Cue[]=[{pose:'open',start:0,end:.25},{pose:'open',start:.8,end:1}]
+ let previous=open
+ for(let t=.31;t<.42;t+=1/60){
+   const {jaw}=sampleFrame(paused,t)
+   assert.ok(jaw<=previous&&previous-jaw<.3)
+   previous=jaw
+ }
+ assert.equal(previous,0)
+})
