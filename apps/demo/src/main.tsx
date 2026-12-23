@@ -81,7 +81,7 @@ function App(){
  {!supported&&<footer>Speech unavailable here. Try silent preview or open in Chrome.</footer>}
  <div className="sources">
  <button aria-pressed={browser} onClick={()=>{if(!browser){p.stop();auto();switchMode(true)}}}>Practice</button>
- <button aria-pressed={!browser} onClick={()=>{if(browser){v.stop();auto();switchMode(false)}}}>{online?'Recording & Azure':'English sample'}</button>
+ <button aria-pressed={!browser} onClick={()=>{if(browser){v.stop();auto();switchMode(false)}}}>{online?'Recordings & Azure':'Recordings'}</button>
  </div>
  {browser?<div className="voice">
  <div className="lang">{(['sv','en'] as const).map(l=><button key={l} aria-pressed={l===lang} onClick={()=>{v.stop();auto();changeLang(l)}}>{l==='sv'?'Svenska':'English'}</button>)}</div>
@@ -115,6 +115,14 @@ function App(){
  <button disabled={busy} onClick={()=>{auto();p.stop()}}>■  Stop</button><button disabled={busy} onClick={()=>{auto();p.replay()}}>↻  Replay</button>
  <button aria-label="Half speed" aria-pressed={slow} onClick={()=>{p.rate(slow?1:.5);speed(!slow)}}>½×</button>
  </div>
+ <details className="dictionary"><summary>Open a Talkie clip</summary>
+ <p>Load a .talkie.json file with audio and mouth cues. It stays in this browser.</p>
+ <input aria-label="Talkie clip" type="file" accept=".json" disabled={busy} onChange={e=>{
+   const file=e.target.files?.[0]
+   e.target.value=''
+   if(file){auto();void p.importClip(file)}
+ }}/>
+ </details>
  {p.clip!==sample&&<button className="sample" onClick={()=>{auto();p.replay(sample)}}>Play sample</button>}
  </>}
  <hr/>
@@ -132,7 +140,7 @@ function App(){
  <textarea aria-label="English text" maxLength={300} value={azureText} onChange={e=>setAzure(e.target.value)}/>
  <div className="row"><small>{azureText.length} / 300</small><button className="primary" disabled={!azureText.trim()} onClick={()=>{auto();p.speak(azureText)}}>{busy?'Replace':'Speak'}　→</button></div>
  </details>:null}
- {!browser&&<footer role="status">{p.error|| (busy?'Preparing speech…':online?'Custom text is sent to Azure Speech.':'Recorded sample • Precise lip timing.')}</footer>}
+ {!browser&&<footer role="status">{p.error|| (busy?'Preparing speech…':online?'Custom text is sent to Azure Speech.':p.clip===sample?'English sample • Annotated timing.':'Local recording • Embedded timing.')}</footer>}
  </section></article></main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

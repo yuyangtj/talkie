@@ -98,7 +98,7 @@ async function decode(file?:File){
    const data=buffer.getChannelData(channel)
    for(let i=0;i<mono.length;i++)mono[i]+=data[i]/buffer.numberOfChannels
  }
- const result=align(mono,buffer.sampleRate,next.cues)
+ const result=align(mono,buffer.sampleRate,next)
  if(!file){
    model=trainMotion([{pcm:mono.slice(0,Math.round(1.4*buffer.sampleRate)),rate:buffer.sampleRate,cues:ref.filter(c=>c.end<=1.4)}])
  }

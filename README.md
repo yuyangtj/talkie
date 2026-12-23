@@ -18,7 +18,37 @@ Optional pronunciation dictionary loads ephone 1.0.2 (eSpeak NG WebAssembly, GPL
 
 Chrome provides speech playback. The app estimates mouth movement from shared phoneme targets and estimated durations and adjusts its clock at word boundaries where available. Numbers, abbreviations, irregular pronunciations and long sentences may look inaccurate. Changing the speed, selected voice or text stops the current utterance. Restart plays from the beginning. Seek is available on recordings only.
 
-For comparison, choose **English sample** and press **Play sample**. Pause during “five,” drag back to 0.49 seconds to see closed lips or forward to 1.34 for the rounded “blue,” then resume. Replay starts the selected clip again. Stop returns to rest. The file embeds React, artwork, cues and audio. No account or network is needed for sample playback.
+For comparison, choose **Recordings** and press **Play sample**. Pause during “five,” drag back to 0.49 seconds to see closed lips or forward to 1.34 for the rounded “blue,” then resume. Replay starts the selected clip again. Stop returns to rest. The file embeds React, artwork, cues and audio. No account or network is needed for sample playback.
+
+## Generate a clip with Google Cloud Text-to-Speech
+
+Run `npm ci` with Node 22.13+ from this repository. Enable Cloud Text-to-Speech in a billed project. Each synthesis request sends your text to Google and can incur charges. The default CLI uses one synthesis request per line. It needs no Gemini key or Speech-to-Text access.
+
+1. Set `GOOGLE_APPLICATION_CREDENTIALS` to the absolute path of a private service account JSON file outside the repository. Use your shell or an ignored `.env` file. The CLI uses the project in that file unless you override `GOOGLE_CLOUD_PROJECT`. Alternatively, set the project and use `gcloud auth application-default login` or a short-lived `GOOGLE_CLOUD_ACCESS_TOKEN`.
+2. Run either command below. The CLI prints paths to a WAV and a self-contained JSON clip in a temporary directory. Copy them elsewhere to keep them.
+3. Open [Talkie](dist/Talkie-Svenska.html), choose **Recordings → Open a Talkie clip**, select `speech.talkie.json` and press **Play**. The browser only needs the clip.
+
+```sh
+npm run google -- sv "Jag vill köpa en blå bil."
+npm run google -- en "Please move my purple bike."
+```
+
+The CLI uses the sv-SE or en-US Standard-A voice and requests [SSML mark timepoints](https://cloud.google.com/text-to-speech/docs/ssml#ssml_timepoints). It escapes plain text and inserts a mark before each word. The clip stores the original mark times in seconds under `marks` and the acoustically adjusted word intervals under `words`. Local alignment estimates mouth cues and pauses from the WAV. A mark gives a word position, not a measured lip closure. Missing or invalid marks stop generation. Use up to 300 characters and spell out numbers.
+
+### Compare other timing methods
+
+```sh
+# Offline local alignment of an existing WAV
+npm run google -- --local en "Bob made five blue paper boats." apps/demo/src/sample/sample.wav
+# Send an existing WAV to Cloud Speech-to-Text for word offsets
+npm run google -- --recognize sv "Jag vill köpa en blå bil." /path/to/speech.wav
+# Optional Gemini synthesis with local alignment
+npm run google -- --local sv "Jag vill köpa en blå bil."
+```
+
+For recordings, use mono 16-bit PCM WAV up to 60 seconds and 7 MB. A WAV path without a flag retains the previous Speech-to-Text behavior. Recognition requires the separate Cloud Speech-to-Text API and rejects mismatched words or invalid spans. Without a WAV, `--local` and `--recognize` use Gemini TTS and require `GEMINI_TTS_API_KEY`. Optional `GEMINI_TTS_MODEL` overrides the default Interactions model.
+
+Run `npm test` offline. For an opt-in live check, `node --experimental-strip-types tests/cloud-smoke.mjs` makes ten billable synthesis requests. It checks clip parsing and reports word onset differences from the synthesis marks. These differences measure agreement with the inputs to alignment, not independent phoneme accuracy.
 
 ## See movement and appearance separately
 

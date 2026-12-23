@@ -19,7 +19,7 @@ for(const engine of process.env.WEBKIT?[chromium,webkit]:[chromium]){
   await click('Silent preview')
   await click('Stop')
   await page.getByRole('button',{name:'English',exact:true}).click()
-  await click("English sample")
+  await click("Recordings")
   await click('Play sample')
   await page.waitForTimeout(300)
   await click('Pause')
@@ -61,6 +61,20 @@ for(const engine of process.env.WEBKIT?[chromium,webkit]:[chromium]){
   await click('Replay');await click('Replay');await click('Stop')
   assert.equal(await pose(),'rest')
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  await page.getByText('Open a Talkie clip').click()
+  const upload=data=>page.getByLabel('Talkie clip').setInputFiles({
+    name:'speech.talkie.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))
+  })
+  const clip={transcript:'Imported clip',mimeType:'audio/wav',
+    audioBase64:readFileSync('apps/demo/src/sample/sample.wav','base64'),
+    cues:[{start:0,end:2,pose:'front'}]}
+  await upload({...clip,cues:[{start:0,end:4,pose:'front'}]})
+  await page.getByText(/Choose a valid Talkie/).waitFor({timeout:3000})
+  await upload(clip)
+  await page.getByText(/Imported clip/).waitFor({timeout:3000})
+  await page.getByRole('button',{name:'▶ Play',exact:true}).click({timeout:3000})
+  await page.locator('[data-pose="front"]').waitFor({timeout:3000})
+  await click('Stop')
   await page.route('http://pippin.test/**',async route=>{
    const path=new URL(route.request().url()).pathname
    if(path==='/')return route.fulfill({contentType:'text/html',body:html})
@@ -68,7 +82,7 @@ for(const engine of process.env.WEBKIT?[chromium,webkit]:[chromium]){
    return route.abort()
   })
   await page.goto('http://pippin.test/')
-  await click('Recording & Azure')
+  await click('Recordings & Azure')
   await click('Speak')
   await page.getByText(/Try Play sample/).waitFor({timeout:3000})
   await page.evaluate(()=>{

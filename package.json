@@ -8,7 +8,8 @@
     "start": "node --experimental-strip-types server.ts --prod",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "browser": "node tests/browser.mjs"
+    "browser": "node tests/browser.mjs",
+    "google": "node --experimental-strip-types google.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
@@ -19,5 +20,8 @@
     "react-dom": "19.2.7",
     "typescript": "7.1.2",
     "vite": "6.4.6"
+  },
+  "dependencies": {
+    "google-auth-library": "^11.4.1"
   }
 }

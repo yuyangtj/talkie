@@ -26,9 +26,11 @@ The optional fourth argument to speechMotionAt sets independent transition multi
 
 ## Align a generated recording
 
-Pass the exact text to estimate, then use align(monoPCM, sampleRate, plan.cues). Sample the returned cues with speechMotionAt at audio.currentTime. All times include leading silence. Use the same audio take throughout. When a provider already supplies accurate phone or viseme times, use those directly.
+Pass the exact text to estimate, then use `align(monoPCM, sampleRate, plan)`. The full estimate supplies IPA for sibilants and word boundaries for optional pauses. Passing only `plan.cues` still works with pose-based costs. Sample the returned cues with speechMotionAt at audio.currentTime. All times include leading silence. Use the same audio take throughout. When a provider already supplies accurate phone or viseme times, use those directly.
 
-The experimental offline aligner finds a low-cost path through a fixed sequence of phones using short-time energy, zero crossings and a duration prior. It requires clear single-speaker audio, up to 60 seconds and 400 cues. Background noise, extra speech, skipped words and inaccurate pronunciations can give poor results. It cannot recognize transcription errors. No recording is uploaded.
+Use `alignTranscript(monoPCM, sampleRate, text, language, marks)` to return both word intervals and mouth cues. Optional marks are strictly increasing word starts in seconds, one per word from `estimate`. The engine penalizes deviations from these times while scoring the waveform. It accepts no provider credentials and imports no UI code.
+
+The experimental offline aligner finds a low-cost path through a fixed sequence of phones using short-time energy, zero crossings and a duration prior. It requires clear single-speaker audio, up to 60 seconds and 400 cues. Very soft beginnings and endings below 9% of peak frame RMS may be trimmed. Background noise, extra speech, skipped words and inaccurate pronunciations can give poor results. It cannot recognize transcription errors. No recording is uploaded.
 
 Open /apps/lab/ and choose Audio aligned for a comparison. For custom recordings, select the language, load the audio and paste the spoken script without prompts. For headerless PCM, wrap using the actual sample format. For example, for 24 kHz mono signed 16-bit little-endian data use:
 
