@@ -26,6 +26,8 @@ The optional fourth argument to speechMotionAt sets independent transition multi
 
 The character scenes use naturalMotionAt. It blends overlapping sounds, keeps P, B and M fully closed, brings F and V to lip and teeth contact and limits the jaw during S, Z, T, D and N. K, G, H and NG use the back pose, which mostly follows the neighboring sounds.
 
+When audio is available, call `loudness(monoPCM, sampleRate)` once and pass its value at the current time as the third argument of naturalMotionAt. Loud syllables open the jaw up to 15% more and quiet ones up to 25% less, relative to the speaker's own level. Lip closures, F and V contact and rests are unaffected.
+
 ## Pronunciation data
 
 en-lexicon.ts holds about 12,000 common English words from the CMU Pronouncing Dictionary (BSD license, see LICENSE-cmudict). Keep that notice when redistributing. Run npm run lexicon to regenerate it. Swedish uses a short list of common irregular words plus spelling rules, so compounds, loanwords and names may still be wrong. The returned word source is practice, dictionary, eSpeak or estimated.

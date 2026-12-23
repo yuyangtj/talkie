@@ -1,4 +1,4 @@
-import {streamingCues,type Language} from '../../../packages/lip-sync/index.ts'
+import {loudness,streamingCues,type Language} from '../../../packages/lip-sync/index.ts'
 import type {SpeechClip} from './clip'
 
 const rate=24000
@@ -28,7 +28,7 @@ export async function playStream(ctx:AudioContext,{text,language,body}:Stream,si
  const view=new DataView(bytes.buffer)
  const fit=streamingCues(text,language,rate)
  const clip:SpeechClip={transcript:text,audio:new Blob(),cues:fit(samples.subarray(0,0))}
- let received=0,scheduled=0,until=0,frame=0,heard=0
+ let received=0,scheduled=0,until=0,frame=0,heard=0,measured=0
  const segments:{start:number,end:number,offset:number}[]=[]
  const sources=new Set<AudioBufferSourceNode>()
  let drained:(()=>void)|undefined
@@ -85,7 +85,12 @@ export async function playStream(ctx:AudioContext,{text,language,body}:Stream,si
        scheduled=count
        if(!frame)frame=requestAnimationFrame(tick)
      }
-     clip.cues=fit(samples.subarray(0,count),done)
+     const heard=samples.subarray(0,count)
+     clip.cues=fit(heard,done)
+     if(done||count-measured>=rate*.1){
+       clip.loudness=loudness(heard,rate)
+       measured=count
+     }
      if(done)break
    }
    if(sources.size)await new Promise<void>(resolve=>{drained=resolve})

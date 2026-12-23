@@ -57,7 +57,7 @@ export function useAssistant(){
      await queueReply(reply,language,signal,async chunk=>{
        const motion=streamingMotion()
        await playStream(ctx,chunk,signal,(clip,time)=>{
-         set({motion:motion(clip.cues,time),clip,time,status:time<0?'Preparing':'Playing',error:''})
+         set({motion:motion(clip.cues,time,clip.loudness?.(time)),clip,time,status:time<0?'Preparing':'Playing',error:''})
        })
        if(!signal.aborted)set({...idle,status:'Preparing'})
      },prepareStream)

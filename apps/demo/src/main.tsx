@@ -66,7 +66,7 @@ function App(){
  const appearance=styles[name]
  const pose=override||active.pose
  const movement=override||!smooth||active.status==='Stopped'||active.status==='Finished'||active.status==='Ready'?targets[pose]
-   :chat&&assistant.motion?assistant.motion:naturalMotionAt(active.clip.cues,active.time)
+   :chat&&assistant.motion?assistant.motion:naturalMotionAt(active.clip.cues,active.time,'loudness' in active.clip?active.clip.loudness?.(active.time):1)
  useEffect(()=>{
    if(location.protocol!=='file:')fetch('/api/status').then(r=>r.json()).then(r=>{setOnline(r.available===true);setCloud(r.google===true);setGemini(r.gemini===true);setStream(r.gemini===true)}).catch(()=>{})
    document.documentElement.style.setProperty('--blink', (3+Math.random()*2)+'s')
