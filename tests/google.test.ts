@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {localClip,recognize,synthesize} from '../google.ts'
+import {cloudSpeech,localClip,recognize,synthesize,speechCredentials} from '../google.ts'
 import {timeWords,poseAt,estimate} from '../packages/lip-sync/index.ts'
 import {parseClip} from '../apps/demo/src/clip.ts'
 
@@ -78,4 +78,52 @@ test('local alignment works on a recording without either Google service',()=>{
  assert.equal(clip.audio.size,wav.length)
  assert.ok(clip.cues.some(c=>c.pose==='closed'))
  assert.equal(poseAt(clip.cues,2.7),'rest')
+})
+
+test('explicit tokens take precedence and credential errors stay private',async()=>{
+ const env={GOOGLE_CLOUD_PROJECT:'project',GOOGLE_APPLICATION_CREDENTIALS:'private-path.json'}
+ assert.deepEqual(await speechCredentials({...env,GOOGLE_CLOUD_ACCESS_TOKEN:'test-token'}),
+   {project:'project',token:'test-token'})
+ await assert.rejects(speechCredentials(env),{
+   message:'Google Cloud service account authentication failed. Check GOOGLE_APPLICATION_CREDENTIALS and key status.'
+ })
+})
+
+test('Cloud TTS returns playable audio and soft word anchors in one request',async()=>{
+ const offsets=[.12,.55,.81,1.19,1.53,2.01]
+ let calls=0
+ const {clip}=await cloudSpeech(text,'en','project','token',async(url,options)=>{
+   calls++
+   assert.equal(url,'https://texttospeech.googleapis.com/v1beta1/text:synthesize')
+   const body=JSON.parse(String(options?.body))
+   assert.equal(body.voice.languageCode,'en-US')
+   assert.equal(body.audioConfig.audioEncoding,'LINEAR16')
+   assert.deepEqual(body.enableTimePointing,['SSML_MARK'])
+   assert.equal(body.input.ssml,'<speak><mark name="w0"/>Bob <mark name="w1"/>made <mark name="w2"/>five <mark name="w3"/>blue <mark name="w4"/>paper <mark name="w5"/>boats.</speak>')
+   assert.equal(new Headers(options?.headers).get('authorization'),'Bearer token')
+   assert.equal(new Headers(options?.headers).has('x-goog-api-key'),false)
+   return Response.json({audioContent:wav.toString('base64'),
+     timepoints:offsets.map((timeSeconds,i)=>({markName:'w'+i,timeSeconds}))})
+ })
+ assert.equal(calls,1)
+ assert.deepEqual(clip.marks,offsets)
+ assert.deepEqual(Buffer.from(await parseClip(clip).audio.arrayBuffer()),wav)
+ const error=(c:ReturnType<typeof localClip>)=>c.words.reduce((sum,w,i)=>sum+Math.abs(w.start-offsets[i]),0)
+ assert.ok(error(clip)<error(localClip(wav,text,'en')))
+ assert.ok(error(clip)>0)
+})
+
+test('Swedish SSML escapes text and rejects missing, reordered or invalid marks',async()=>{
+ for(const [name,time] of [['w1',.8],['w2',.8],['w1',.1],['w1',3],['w1',null],['w1','1'],['',0]]){
+   const run=()=>cloudSpeech('Blå & <bil>!','sv','project','token',async(_,options)=>{
+     const body=JSON.parse(String(options?.body))
+     if(body.voice.languageCode!=='sv-SE'||body.input.ssml!=='<speak><mark name="w0"/>Blå &amp; &lt;<mark name="w1"/>bil&gt;!</speak>')
+       return new Response('',{status:400})
+     const timepoints=[{markName:'w0',timeSeconds:.1}]
+     return Response.json({audioContent:wav.toString('base64'),
+       timepoints:name?[...timepoints,{markName:name,timeSeconds:time}]:timepoints})
+   })
+   if(time===.8&&name==='w1')assert.equal((await run()).clip.words.length,2)
+   else await assert.rejects(run,/mark/)
+ }
 })

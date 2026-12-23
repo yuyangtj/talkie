@@ -1,3 +1,4 @@
+import {align} from './align.ts'
 import {estimate,type Language} from './estimate.ts'
 import {validate} from './speech.ts'
 
@@ -23,4 +24,18 @@ export function timeWords(text:string,lang:Language,words:TimedWord[],seconds:nu
    }))
  })
  return validate(cues)
+}
+
+// Alignment preserves phone order and may insert rests between words.
+export function alignTranscript(pcm:Float32Array,rate:number,text:string,lang:Language,marks?:readonly number[]){
+ const plan=estimate(text.normalize('NFC'),lang)
+ const cues=align(pcm,rate,plan,marks)
+ const speech=cues.filter(c=>c.pose!=='rest')
+ let index=0
+ const words:TimedWord[]=plan.words.map(({word,phones})=>{
+   const start=speech[index].start
+   index+=phones.length
+   return {word,start,end:speech[index-1].end}
+ })
+ return {words,cues}
 }

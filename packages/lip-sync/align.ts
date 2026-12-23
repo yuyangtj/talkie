@@ -1,3 +1,4 @@
+import type {estimate} from './estimate.ts'
 import {validate,type Cue} from './speech.ts'
 
 export function frames(pcm:Float32Array,rate:number){
@@ -24,43 +25,80 @@ export function frames(pcm:Float32Array,rate:number){
 
 // Duration-constrained forced alignment with simple acoustic costs.
 // Each transcript phone must occupy one contiguous run of frames.
-export function align(pcm:Float32Array,rate:number,input:Cue[]):Cue[]{
+export function align(pcm:Float32Array,rate:number,plan:Cue[]|ReturnType<typeof estimate>,marks?:readonly number[]):Cue[]{
+  const input=Array.isArray(plan)?plan:plan.cues
+  // Several phones share a mouth pose. Only sibilants predict strong frication.
+  const phones=new Map<number,string>()
+  const wordStarts=new Set(Array.isArray(plan)?[]:plan.words.map(w=>w.start))
+  if(!Array.isArray(plan)){
+    for(const word of plan.words)for(const {cue,ipa} of word.phones)phones.set(cue.start,ipa)
+  }
+  // Mark times are in recording seconds. Attach them only to the first phone
+  // of each word, never to an optional rest at the same estimated time.
+  const anchors=new Map<number,number>()
+  if(marks){
+    if(Array.isArray(plan)||marks.length!==plan.words.length)throw Error('Expected one mark per word')
+    for(const [i,t] of marks.entries()){
+      if(!Number.isFinite(t)||t<0||t>=pcm.length/rate||(i>0&&t<=marks[i-1]))
+        throw Error('Invalid mark at word '+(i+1))
+      anchors.set(plan.words[i].start,t)
+    }
+  }
   validate(input)
   if(!input.length||input.length>400)throw Error('Supply 1–400 cues')
   const {data,step}=frames(pcm,rate)
-  const first=data.findIndex(f=>f.energy>.10)
-  const stop=data.findLastIndex(f=>f.energy>.10)+1
+  // Energy is square-root normalized. Ignore tails below 9% of peak RMS.
+  const active=(f:{energy:number})=>f.energy>.30
+  const first=Math.min(data.findIndex(active),marks?Math.floor(marks[0]/step):data.length)
+  const stop=data.findLastIndex(active)+1
   const sequence:Cue[]=[]
   for(const cue of input){
     const prev=sequence.at(-1)
     if(prev&&prev.end<cue.start)sequence.push({pose:'rest',start:prev.end,end:cue.start})
+    // Allow unpunctuated word gaps without stealing a stop's lip closure.
+    else if(prev&&wordStarts.has(cue.start)&&prev.pose!=='closed'&&cue.pose!=='closed')
+      sequence.push({pose:'rest',start:cue.start,end:cue.start})
     sequence.push(cue)
   }
   const n=stop-first
-  if(n<sequence.length)throw Error('Recording is too short for transcript')
+  if(n<input.length)throw Error('Recording is too short for transcript')
   const duration=sequence.at(-1)!.end-sequence[0].start
   let costs=new Float64Array(n+1).fill(Infinity)
   costs[0]=0
   const paths:Int32Array[]=[]
-  for(const [k,c] of sequence.entries()){
+  for(const c of sequence){
+    // A word gap can consume zero frames or up to half a second of quiet.
+    const optional=c.start===c.end
     const expect=n*(c.end-c.start)/duration
     const center=n*(c.end-sequence[0].start)/duration
-    const window=Math.max(15,Math.ceil(n*.14))
+    const window=Math.max(15,Math.ceil(n*.22))
+    const anchor=c.pose==='rest'?undefined:anchors.get(c.start)
+    // A soft constraint lets the waveform refine a mark by a few frames.
+    const onset=new Float64Array(n+1)
+    if(anchor!==undefined){
+      for(let j=0;j<=n;j++)onset[j]=(((first+j)*step-anchor)/.025)**2
+    }
     const prefix=new Float64Array(n+1)
     const quiet=c.pose==='closed'||c.pose==='rest'
     const hiss=c.pose==='teeth'||c.pose==='bite'
+    const sibilant=/^[sʃɕʂɧ]/.test(phones.get(c.start)??'')
     for(let j=0;j<n;j++){
       const {energy,noise}=data[first+j]
-      const cost=quiet?energy*2:hiss?energy*.75+.45*(1-noise):1-energy+.45*noise
+      const cost=optional?Math.max(0,energy-.12)*8
+        :sibilant?3*(.7-noise)+Math.max(0,.3-energy)*4
+        :quiet?energy*2
+        :hiss?energy*.75+.45*(1-noise)
+        :1-energy+.45*noise
       prefix[j+1]=prefix[j]+cost
     }
     const next=new Float64Array(n+1).fill(Infinity)
     const back=new Int32Array(n+1)
-    for(let end=Math.max(k+1,Math.floor(center-window));end<=Math.min(n,center+window);end++){
-      const bound=Math.max(k,end-Math.ceil(expect*3+12))
-      for(let start=end-1;start>=bound;start--){
+    for(let end=Math.max(0,Math.floor(center-window));end<=Math.min(n,center+window);end++){
+      const bound=Math.max(0,end-(optional?50:Math.ceil(expect*3+12)))
+      for(let start=optional?end:end-1;start>=bound;start--){
         const deviation=(end-start-expect)/Math.max(2,expect)
-        const cost=costs[start]+prefix[end]-prefix[start]+3*deviation**2
+        const penalty=optional?(start===end?0:2):3*deviation**2
+        const cost=costs[start]+onset[start]+prefix[end]-prefix[start]+penalty
         if(cost<next[end]){next[end]=cost;back[end]=start}
       }
     }
@@ -72,7 +110,7 @@ export function align(pcm:Float32Array,rate:number,input:Cue[]):Cue[]{
   const result:Cue[]=[]
   for(let k=sequence.length-1;k>=0;k--){
     const start=paths[k][end]
-    result.push({pose:sequence[k].pose,start:(first+start)*step,
+    if(start<end)result.push({pose:sequence[k].pose,start:(first+start)*step,
       end:Math.min(pcm.length/rate,(first+end)*step)})
     end=start
   }

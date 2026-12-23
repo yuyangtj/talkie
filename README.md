@@ -20,26 +20,35 @@ Chrome provides speech playback. The app estimates mouth movement from shared ph
 
 For comparison, choose **Recordings** and press **Play sample**. Pause during “five,” drag back to 0.49 seconds to see closed lips or forward to 1.34 for the rounded “blue,” then resume. Replay starts the selected clip again. Stop returns to rest. The file embeds React, artwork, cues and audio. No account or network is needed for sample playback.
 
-## Try Gemini speech with two timing options
+## Generate a clip with Google Cloud Text-to-Speech
 
-Run the commands from this repository on Node 22.13+ after `npm ci`. Keep credentials in the shell or an untracked `.env`. The browser never needs a key. Google services can incur charges.
+Run `npm ci` with Node 22.13+ from this repository. Enable Cloud Text-to-Speech in a billed project. Each synthesis request sends your text to Google and can incur charges. The default CLI uses one synthesis request per line. It needs no Gemini key or Speech-to-Text access.
 
-1. Set `GEMINI_TTS_API_KEY` for the [Gemini API](https://ai.google.dev/gemini-api/docs/speech-generation). The default model is `gemini-3.8-flash-lite-tts` with the Kore voice. Override `GEMINI_TTS_MODEL` only with an Interactions TTS model that returns WAV.
-2. Run `npm run google -- --local sv "Jag vill köpa en blå bil."` to send the sentence to Gemini. Talkie estimates mouth timing on the resulting waveform locally. The command prints paths to a WAV and a JSON clip in a temporary directory. Copy them elsewhere to keep them.
-3. Open [Talkie-Svenska.html](dist/Talkie-Svenska.html) locally, choose **Recordings → Open a Talkie clip**, select the generated `speech.talkie.json` and press **Play**.
-4. To compare the same audio with [Cloud Speech-to-Text](https://cloud.google.com/speech-to-text/docs/async-time-offsets), enable the Speech-to-Text API in a billed project and set `GOOGLE_CLOUD_PROJECT`. Sign in with `gcloud auth application-default login` or supply a short-lived `GOOGLE_CLOUD_ACCESS_TOKEN` with permission to use the project. Run the following with the actual path from step 2.
+1. Set `GOOGLE_APPLICATION_CREDENTIALS` to the absolute path of a private service account JSON file outside the repository. Use your shell or an ignored `.env` file. The CLI uses the project in that file unless you override `GOOGLE_CLOUD_PROJECT`. Alternatively, set the project and use `gcloud auth application-default login` or a short-lived `GOOGLE_CLOUD_ACCESS_TOKEN`.
+2. Run either command below. The CLI prints paths to a WAV and a self-contained JSON clip in a temporary directory. Copy them elsewhere to keep them.
+3. Open [Talkie](dist/Talkie-Svenska.html), choose **Recordings → Open a Talkie clip**, select `speech.talkie.json` and press **Play**. The browser only needs the clip.
 
 ```sh
-npm run google -- sv "Jag vill köpa en blå bil." /path/to/speech.wav
+npm run google -- sv "Jag vill köpa en blå bil."
+npm run google -- en "Please move my purple bike."
 ```
 
-This sends the recording to Cloud Speech and prints the recognized word times. Import the new JSON clip in the same way. To call both services in sequence, omit the WAV path. Running `npm run google` alone uses the same Swedish sentence by default. Change `sv` to `en` for English. A supplied WAV always skips Gemini. To test offline with no credentials, run the following.
+The CLI uses the sv-SE or en-US Standard-A voice and requests [SSML mark timepoints](https://cloud.google.com/text-to-speech/docs/ssml#ssml_timepoints). It escapes plain text and inserts a mark before each word. The clip stores the original mark times in seconds under `marks` and the acoustically adjusted word intervals under `words`. Local alignment estimates mouth cues and pauses from the WAV. A mark gives a word position, not a measured lip closure. Missing or invalid marks stop generation. Use up to 300 characters and spell out numbers.
+
+### Compare other timing methods
 
 ```sh
+# Offline local alignment of an existing WAV
 npm run google -- --local en "Bob made five blue paper boats." apps/demo/src/sample/sample.wav
+# Send an existing WAV to Cloud Speech-to-Text for word offsets
+npm run google -- --recognize sv "Jag vill köpa en blå bil." /path/to/speech.wav
+# Optional Gemini synthesis with local alignment
+npm run google -- --local sv "Jag vill köpa en blå bil."
 ```
 
-Use a short line with numbers spelled out, at most 300 characters, and mono 16-bit PCM WAV up to 60 seconds and 7 MB. Google provides word boundaries. Talkie scales the estimated sound lengths inside each word, leaving pauses between words. Recognition can mishear the script, split words differently or return unusable offsets. The command rejects mismatches and invalid spans. Reuse the saved WAV with `--local` for an acoustic estimate. Neither method measures individual lip closures.
+For recordings, use mono 16-bit PCM WAV up to 60 seconds and 7 MB. A WAV path without a flag retains the previous Speech-to-Text behavior. Recognition requires the separate Cloud Speech-to-Text API and rejects mismatched words or invalid spans. Without a WAV, `--local` and `--recognize` use Gemini TTS and require `GEMINI_TTS_API_KEY`. Optional `GEMINI_TTS_MODEL` overrides the default Interactions model.
+
+Run `npm test` offline. For an opt-in live check, `node --experimental-strip-types tests/cloud-smoke.mjs` makes ten billable synthesis requests. It checks clip parsing and reports word onset differences from the synthesis marks. These differences measure agreement with the inputs to alignment, not independent phoneme accuracy.
 
 ## See movement and appearance separately
 

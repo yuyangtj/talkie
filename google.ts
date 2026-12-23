@@ -4,7 +4,7 @@ import {readFile,mkdtemp,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {align,estimate,wavInfo,duration,timeWords,type Language} from './packages/lip-sync/index.ts'
+import {estimate,alignTranscript,wavInfo,duration,timeWords,type Language} from './packages/lip-sync/index.ts'
 
 async function post(service:string,url:string,headers:Record<string,string>,body:unknown,request:typeof fetch){
  const response=await request(url,{
@@ -38,6 +38,37 @@ export async function synthesize(text:string,lang:Language,key:string,request=fe
  return wav
 }
 
+function escapeXml(text:string){
+ return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+}
+
+export async function cloudSpeech(text:string,lang:Language,project:string,token:string,request=fetch){
+ text=text.normalize('NFC')
+ const {words}=estimate(text,lang)
+ if(!words.length||text.length>300||/\p{N}/u.test(text))throw Error('Use up to 300 characters and spell out numbers')
+ const languageCode=lang==='sv'?'sv-SE':'en-US'
+ let ssml='<speak>',cursor=0
+ for(const [i,{index}] of words.entries()){
+   ssml+=escapeXml(text.slice(cursor,index))+'<mark name="w'+i+'"/>'
+   cursor=index
+ }
+ ssml+=escapeXml(text.slice(cursor))+'</speak>'
+ const result=await post('Cloud Text-to-Speech','https://texttospeech.googleapis.com/v1beta1/text:synthesize',
+   {Authorization:'Bearer '+token,'x-goog-user-project':project},{
+     input:{ssml},voice:{languageCode,name:languageCode+'-Standard-A'},
+     audioConfig:{audioEncoding:'LINEAR16'},enableTimePointing:['SSML_MARK']
+   },request)
+ if(!result.audioContent)throw Error('Cloud Text-to-Speech returned no audio')
+ const wav=Buffer.from(result.audioContent,'base64')
+ const points=result.timepoints
+ if(!Array.isArray(points)||points.length!==words.length)throw Error('Expected one synthesis mark per word')
+ const marks=points.map((point,i)=>{
+   if(point?.markName!=='w'+i)throw Error('Unexpected synthesis mark at word '+(i+1))
+   return point.timeSeconds as number
+ })
+ return {wav,clip:{...localClip(wav,text,lang,marks),marks}}
+}
+
 type WordInfo={word:string,startTime:string,endTime:string}
 type Recognition={alternatives?:{words?:WordInfo[]}[]}
 function seconds(offset:string){
@@ -65,49 +96,79 @@ export async function recognize(wav:Buffer,text:string,lang:Language,project:str
  return {transcript:text,mimeType:'audio/wav',language:lang,words,cues,audioBase64}
 }
 
-export function localClip(wav:Buffer,text:string,lang:Language){
+export function localClip(wav:Buffer,text:string,lang:Language,marks?:readonly number[]){
  const {data,sampleRate,channels,bits,byteRate,seconds}=wavInfo(wav)
  if(bits!==16||channels!==1||byteRate!==sampleRate*2||data.length%2||seconds>60||wav.length>7000000)
    throw Error('Use mono 16-bit PCM WAV up to 60 seconds and 7 MB')
  const samples=new DataView(data.buffer,data.byteOffset,data.length)
  const pcm=new Float32Array(data.length/2)
  for(let i=0;i<pcm.length;i++)pcm[i]=samples.getInt16(2*i,true)/32768
- const cues=align(pcm,sampleRate,estimate(text,lang).cues)
- return {transcript:text,mimeType:'audio/wav',language:lang,cues,audioBase64:wav.toString('base64')}
+ const {words,cues}=alignTranscript(pcm,sampleRate,text,lang,marks)
+ return {transcript:text,mimeType:'audio/wav',language:lang,words,cues,audioBase64:wav.toString('base64')}
 }
 
-function accessToken(){
- if(process.env.GOOGLE_CLOUD_ACCESS_TOKEN)return process.env.GOOGLE_CLOUD_ACCESS_TOKEN
+export async function speechCredentials(env:NodeJS.ProcessEnv=process.env){
+ const project=env.GOOGLE_CLOUD_PROJECT
+ const file=env.GOOGLE_APPLICATION_CREDENTIALS
+ if(file&&!env.GOOGLE_CLOUD_ACCESS_TOKEN){
+   try{
+     const key=JSON.parse(await readFile(file,'utf8'))
+     if(key.type!=='service_account'||!key.client_email||!key.private_key||!(project||key.project_id))
+       throw Error()
+     const {JWT}=await import('google-auth-library')
+     const client=new JWT({email:key.client_email,key:key.private_key,
+       scopes:['https://www.googleapis.com/auth/cloud-platform']})
+     const {token}=await client.getAccessToken()
+     if(!token)throw Error()
+     return {project:project||key.project_id as string,token}
+   }catch{throw Error('Google Cloud service account authentication failed. Check GOOGLE_APPLICATION_CREDENTIALS and key status.')}
+ }
+ if(!project)throw Error('Set GOOGLE_CLOUD_PROJECT or provide a service account file for Google Cloud')
+ if(env.GOOGLE_CLOUD_ACCESS_TOKEN)return {project,token:env.GOOGLE_CLOUD_ACCESS_TOKEN}
  try{
-   return execFileSync('gcloud',['auth','application-default','print-access-token'],{
+   const token=execFileSync('gcloud',['auth','application-default','print-access-token'],{
      encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:15000
    }).trim()
+   return {project,token}
  }catch{throw Error('Set GOOGLE_CLOUD_ACCESS_TOKEN or sign in with gcloud auth application-default login')}
 }
 
 async function main(){
  if(existsSync('.env'))process.loadEnvFile('.env')
- const local=process.argv[2]==='--local'
- const [lang='sv',input,file,...extra]=process.argv.slice(local?3:2)
+ const args=process.argv.slice(2)
+ const flag=args[0]?.startsWith('--')?args.shift():undefined
+ const [lang='sv',input,file,...extra]=args
  const text=(input??(lang==='sv'?'Jag vill köpa en blå bil.':'Bob made five blue paper boats.')).trim()
- if((lang!=='sv'&&lang!=='en')||!text||text.length>300||extra.length)
-   throw Error('Usage: npm run google -- [--local] sv|en "short sentence" [existing.wav]')
- const wav=file?await readFile(file):await synthesize(text,lang,process.env.GEMINI_TTS_API_KEY??'')
- duration(wav)
- let dir:string|undefined
- if(!file){
-   dir=await mkdtemp(join(tmpdir(),'Talkie-'))
+ if((lang!=='sv'&&lang!=='en')||!text||text.length>300||extra.length||
+    (flag&&flag!=='--local'&&flag!=='--recognize'))
+   throw Error('Usage: npm run google -- [--local|--recognize] sv|en "short sentence" [existing.wav]')
+ const dir=await mkdtemp(join(tmpdir(),'Talkie-'))
+ async function saveAudio(wav:Buffer){
    await writeFile(join(dir,'speech.wav'),wav)
    console.log('Saved',join(dir,'speech.wav'))
  }
- const project=process.env.GOOGLE_CLOUD_PROJECT
- if(!local&&!project)throw Error('Set GOOGLE_CLOUD_PROJECT to enable Cloud Speech-to-Text or retry with --local')
- const clip=local?localClip(wav,text,lang):await recognize(wav,text,lang,project!,accessToken())
- dir??=await mkdtemp(join(tmpdir(),'Talkie-'))
+ let clip
+ if(!flag&&!file){
+   const {project,token}=await speechCredentials()
+   const result=await cloudSpeech(text,lang,project,token)
+   await saveAudio(result.wav)
+   clip=result.clip
+   console.log('Cloud TTS marks with local acoustic timing (seconds)')
+ }else{
+   const wav=file?await readFile(file):await synthesize(text,lang,process.env.GEMINI_TTS_API_KEY??'')
+   if(!file)await saveAudio(wav)
+   if(flag==='--local'){
+     clip=localClip(wav,text,lang)
+     console.log('Estimated local word times (seconds)')
+   }else{
+     const {project,token}=await speechCredentials()
+     clip=await recognize(wav,text,lang,project,token)
+     console.log('Cloud Speech word times (seconds)')
+   }
+ }
  const output=join(dir,'speech.talkie.json')
  await writeFile(output,JSON.stringify(clip,null,2))
- if('words' in clip)console.table(clip.words)
- else console.log('Used local audio alignment without Cloud Speech.')
+ console.table(clip.words)
  console.log(clip.cues.length,'mouth cues. Open in Talkie under Recordings:',output)
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

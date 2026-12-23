@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {align,estimate,type Cue} from '../packages/lip-sync/index.ts'
+import {align,alignTranscript,estimate,type Cue} from '../packages/lip-sync/index.ts'
 import {benchmark} from '../apps/lab/metrics.ts'
 import {readFileSync} from 'node:fs'
 
@@ -20,8 +20,9 @@ test('compare sample against annotations excluded from alignment',()=>{
  const wav=readFileSync(dir+'sample.wav')
  const start=wav.indexOf('data')+8
  const pcm=Float32Array.from({length:wav.readUInt32LE(start-4)/2},(_,i)=>wav.readInt16LE(start+2*i)/32768)
- const cues=estimate(readFileSync(dir+'sample.txt','utf8')).cues
- const aligned=align(pcm,wav.readUInt32LE(24),cues)
+ const plan=estimate(readFileSync(dir+'sample.txt','utf8'))
+ const {cues}=plan
+ const aligned=align(pcm,wav.readUInt32LE(24),plan)
  const ref:Cue[]=JSON.parse(readFileSync(dir+'cues.json','utf8'))
  const span=(ref.at(-1)!.end-ref[0].start)/cues.at(-1)!.end
  const baseline=cues.map(c=>({pose:c.pose,start:ref[0].start+c.start*span,end:ref[0].start+c.end*span}))
@@ -29,4 +30,31 @@ test('compare sample against annotations excluded from alignment',()=>{
  assert.ok(benchmark(aligned,ref)!.mean<benchmark(baseline,ref)!.mean)
  assert.deepEqual(aligned.map(c=>c.pose),cues.map(c=>c.pose))
  assert.ok(aligned.at(-1)!.end<=pcm.length/22050)
+})
+
+test('fast Swedish opening, two stop closures and a word gap stay distinct',()=>{
+ // Synthetic 10 ms frames based on landmarks in a Gemini take, with no network dependency.
+ const rate=16000
+ const pcm=new Float32Array(rate*2.5)
+ const segment=(from:number,to:number,amplitude:number,hz=200)=>{
+   for(let i=from*16;i<to*16;i++)pcm[i]=amplitude*Math.sin(2*Math.PI*hz*i/rate)
+ }
+ segment(0,330,.8)
+ segment(330,450,.24,4000) // ɕ in köpa
+ segment(450,600,.7)
+ segment(720,870,.6) // vowel after p
+ segment(950,1250,.4) // en
+ segment(1350,1850,.55) // lå
+ segment(1980,2330,.3) // il
+ segment(2330,2500,.02,3500)
+ const {cues:aligned,words}=alignTranscript(pcm,rate,'Jag vill köpa en blå bil.','sv')
+ assert.deepEqual(words.map(w=>w.word),['Jag','vill','köpa','en','blå','bil'])
+ assert.ok(words[2].end<words[3].start)
+ const phones=aligned.filter(c=>c.pose!=='rest')
+ assert.equal(phones.length,17)
+ for(const [i,ms] of [[5,330],[6,450],[7,600],[8,720],[9,950],[11,1250],[14,1850],[15,1980]]){
+   assert.ok(Math.abs(phones[i].start*1000-ms)<=30,`phone ${i} started at ${phones[i].start}`)
+ }
+ assert.ok(aligned.some(c=>c.pose==='rest'&&c.start<=.89&&c.end>=.93))
+ assert.ok(Math.abs(phones.at(-1)!.end-2.33)<.01)
 })
