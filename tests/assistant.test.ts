@@ -50,3 +50,36 @@ test('a failed lookahead does not cut off the current sentence',async()=>{
    async text=>{if(text==='Second.')throw Error('quota');return clip(text)}),/quota/)
  assert.ok(finished)
 })
+
+import {quietEdge,remainingPause,waitForPause} from '../apps/demo/src/pauses.ts'
+
+test('sentence pacing keeps paragraph breaks and never delays the first line',async()=>{
+ const gaps:number[]=[]
+ const record=async(_:unknown,gap:number)=>{gaps.push(gap)}
+ await runReply('Hej.\n\nNästa.\r\n  \r\n”Tredje. Fjärde”.','sv',new AbortController().signal,record,async t=>clip(t))
+ assert.deepEqual(gaps,[0,.45,.45,.3])
+ gaps.length=0
+ async function* reply(){yield 'Hello.';yield 'Next.\n';yield '\n';yield 'New paragraph.'}
+ await runReply(reply(),'en',new AbortController().signal,record,async t=>clip(t))
+ assert.deepEqual(gaps,[0,.3,.45])
+})
+
+test('subtract leading and trailing quiet plus any elapsed wait from the target',()=>{
+ for(const rate of [16000,24000]){
+   const pcm=new Float32Array(rate).fill(.001)
+   pcm.fill(.25,rate*.05,rate*.9)
+   const head=quietEdge(pcm,rate,'start'),tail=quietEdge(pcm,rate,'end')
+   assert.equal(head,.05)
+   assert.equal(tail,.1)
+   assert.equal(Math.round(1000*remainingPause(.45,1-tail,1.1,head)),200)
+   assert.equal(remainingPause(.3,1-tail,1.5,head),0)
+   assert.equal(remainingPause(.3,1-tail,1,.25),0)
+ }
+})
+
+test('stop interrupts a pending pause',async()=>{
+ const controller=new AbortController()
+ const waiting=waitForPause(.45,controller.signal)
+ controller.abort()
+ await assert.rejects(waiting,{name:'AbortError'})
+})
