@@ -1,5 +1,6 @@
 import {loudness,validate,wavInfo,type Cue,type Loudness} from '../../../packages/lip-sync/index.ts'
-export type SpeechClip={audio:Blob,cues:Cue[],transcript:string,loudness?:Loudness}
+import {quietEdge} from './pauses.ts'
+export type SpeechClip={audio:Blob,cues:Cue[],transcript:string,loudness?:Loudness,leading?:number,trailing?:number}
 export interface SpeechProvider { synthesize(text:string,signal:AbortSignal):Promise<SpeechClip> }
 
 export function parseClip(data:{audioBase64:string,mimeType:string,transcript:string,cues:Cue[]}):SpeechClip{
@@ -9,7 +10,7 @@ export function parseClip(data:{audioBase64:string,mimeType:string,transcript:st
  const bytes=Uint8Array.from(atob(data.audioBase64),x=>x.charCodeAt(0))
  const wav=wavInfo(bytes)
  if(data.cues.at(-1)!.end>wav.seconds+.001)throw Error('Invalid speech response.')
- return {audio:new Blob([bytes],{type:'audio/wav'}),cues:data.cues,transcript:data.transcript,loudness:measure(wav)}
+ return {audio:new Blob([bytes],{type:'audio/wav'}),cues:data.cues,transcript:data.transcript,...measure(wav)}
 }
 
 // Other formats still play, with an even jaw.
@@ -18,5 +19,6 @@ function measure({data,bits,channels,sampleRate}:ReturnType<typeof wavInfo>){
  const view=new DataView(data.buffer,data.byteOffset,data.length)
  const pcm=new Float32Array(data.length>>1)
  for(let i=0;i<pcm.length;i++)pcm[i]=view.getInt16(i*2,true)/32768
- return loudness(pcm,sampleRate)
+ return {loudness:loudness(pcm,sampleRate),leading:quietEdge(pcm,sampleRate,'start'),
+   trailing:quietEdge(pcm,sampleRate,'end')}
 }

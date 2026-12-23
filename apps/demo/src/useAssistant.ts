@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {poseAt,streamingMotion,type Motion,type Language} from '../../../packages/lip-sync/index.ts'
 import type {SpeechClip} from './clip'
+import {remainingPause,waitForPause} from './pauses'
 import {playStream,prepareStream} from './stream'
 import {queueReply,runReply,type Reply} from './assistant'
 
@@ -20,7 +21,12 @@ export function useAssistant(){
    current.current=controller
    const {signal}=controller
    set({...idle,status:'Preparing'})
-   function play(clip:SpeechClip){
+   let voiceEnd=-Infinity
+   async function play(clip:SpeechClip,pause:number){
+     if(pause>0){
+       await waitForPause(remainingPause(pause,voiceEnd,performance.now()/1000,clip.leading??0),signal)
+       signal.throwIfAborted()
+     }
      return new Promise<void>((resolve,reject)=>{
        const url=URL.createObjectURL(clip.audio)
        let frame=0
@@ -39,7 +45,10 @@ export function useAssistant(){
        }
        function cancel(){clean();reject(signal.reason)}
        signal.addEventListener('abort',cancel,{once:true})
-       audio.onended=()=>{clean();set({...idle,status:'Preparing'});resolve()}
+       audio.onended=()=>{
+         voiceEnd=performance.now()/1000-(clip.trailing??0)
+         clean();set({...idle,status:'Preparing'});resolve()
+       }
        audio.onerror=()=>{clean();reject(Error('Audio unavailable.'))}
        audio.onplaying=()=>{cancelAnimationFrame(frame);tick()}
        audio.src=url
@@ -54,11 +63,12 @@ export function useAssistant(){
      const ctx=context=new AudioContext({latencyHint:'interactive'})
      await ctx.resume()
      signal.throwIfAborted()
-     await queueReply(reply,language,signal,async chunk=>{
+     let previousVoiceEnd=-Infinity
+     await queueReply(reply,language,signal,async (chunk,pause)=>{
        const motion=streamingMotion()
-       await playStream(ctx,chunk,signal,(clip,time)=>{
+       previousVoiceEnd=await playStream(ctx,chunk,signal,(clip,time)=>{
          set({motion:motion(clip.cues,time,clip.loudness?.(time)),clip,time,status:time<0?'Preparing':'Playing',error:''})
-       })
+       },previousVoiceEnd,pause)
        if(!signal.aborted)set({...idle,status:'Preparing'})
      },prepareStream)
    }

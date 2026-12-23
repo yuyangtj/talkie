@@ -1,4 +1,5 @@
 import {loudness,streamingCues,type Language} from '../../../packages/lip-sync/index.ts'
+import {quietEdge,remainingPause} from './pauses.ts'
 import type {SpeechClip} from './clip'
 
 const rate=24000
@@ -21,7 +22,7 @@ export function speakerDelay(ctx:AudioContext){
 
 type Stream=Awaited<ReturnType<typeof prepareStream>>
 export async function playStream(ctx:AudioContext,{text,language,body}:Stream,signal:AbortSignal,
- render:(clip:SpeechClip,time:number)=>void){
+ render:(clip:SpeechClip,time:number)=>void,previousVoiceEnd=-Infinity,pause=0){
  const reader=body.getReader()
  const bytes=new Uint8Array(rate*2*60)
  const samples=new Float32Array(rate*60)
@@ -66,6 +67,13 @@ export async function playStream(ctx:AudioContext,{text,language,body}:Stream,si
      const count=Math.floor(received/2)
      if(!done&&count-scheduled<rate*(scheduled ? .04 : .12))continue
      for(let i=scheduled;i<count;i++)samples[i]=view.getInt16(i*2,true)/32768
+     if(!scheduled&&pause>0){
+       const leading=quietEdge(samples.subarray(0,count),rate,'start')
+       const wait=remainingPause(pause,previousVoiceEnd,ctx.currentTime,leading)
+       // If all buffered audio is silent, more leading silence may yet arrive.
+       if(!done&&wait>0&&leading>=count/rate)continue
+       until=ctx.currentTime+wait
+     }
      if(count>scheduled){
        const buffer=ctx.createBuffer(1,count-scheduled,rate)
        buffer.copyToChannel(samples.subarray(scheduled,count),0)
@@ -102,6 +110,7 @@ export async function playStream(ctx:AudioContext,{text,language,body}:Stream,si
      drained=()=>{clearTimeout(timer);resolve()}
    })
    signal.throwIfAborted()
+   return until-quietEdge(samples.subarray(0,scheduled),rate,'end')
  }catch{
    cancel()
    throw Error('Gemini stream interrupted. Try again.')
