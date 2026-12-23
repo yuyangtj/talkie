@@ -1,7 +1,7 @@
 import {duration,validate,type Cue,type Pose} from './packages/lip-sync/index.ts'
 export const mapping:Pose[]=[
  'rest','mid','open','round','mid','round','wide','pucker','round','open','round',
- 'open','mid','round','tongue','teeth','pucker','tongue','bite','teeth','mid','closed'
+ 'open','back','round','tongue','teeth','pucker','tongue','bite','teeth','back','closed'
 ]
 type Mark={visemeId:number,audioOffset:number}
 export function convert(events:Mark[],seconds:number){

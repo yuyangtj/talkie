@@ -1,4 +1,4 @@
-export const poses=['rest','closed','teeth','mid','open','round','pucker','bite','tongue','wide','front','central','rounded'] as const
+export const poses=['rest','closed','teeth','mid','open','round','pucker','bite','tongue','wide','front','central','rounded','back'] as const
 export type Pose=typeof poses[number]
 export type Cue={start:number,end:number,pose:Pose}
 export function validate(cues:Cue[]){

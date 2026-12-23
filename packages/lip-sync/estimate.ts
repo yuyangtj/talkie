@@ -19,6 +19,7 @@ export function viseme(phone:string):Pose{
  if('ijɪe'.includes(p))return 'wide'
  if('aɑæɐ'.includes(p))return 'open'
  if('sztdnɕʂʈɖɳ'.includes(p))return 'teeth'
+ if('kgɡŋhɦ'.includes(p))return 'back'
  return 'mid'
 }
 export function estimate(text:string,lang:Language='en',engine?:Engine){

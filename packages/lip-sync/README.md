@@ -24,7 +24,7 @@ Use speechMotionAt for the character scenes. It anticipates adjacent vowels duri
 
 The optional fourth argument to speechMotionAt sets independent transition multipliers. Defaults are 1.4 for jaw, 1 for lips and 0.55 for detail (teeth and tongue). Zero selects steps for that group. The timing lab slider scales all three together. The defaults are tunable animation choices.
 
-The character scenes use naturalMotionAt. It blends overlapping sounds, keeps P, B and M fully closed, brings F and V to lip and teeth contact and limits the jaw during S, Z, T, D and N.
+The character scenes use naturalMotionAt. It blends overlapping sounds, keeps P, B and M fully closed, brings F and V to lip and teeth contact and limits the jaw during S, Z, T, D and N. K, G, H and NG use the back pose, which mostly follows the neighboring sounds.
 
 ## Pronunciation data
 

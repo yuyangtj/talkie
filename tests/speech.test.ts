@@ -23,7 +23,7 @@ test('waveform landmarks and trailing silence',()=>{
 })
 const mark=(visemeId:number,audioOffset:number)=>({visemeId,audioOffset})
 test('all Azure IDs, ticks, duplicate offsets and merging',()=>{
- const expected='rest mid open round mid round wide pucker round open round open mid round tongue teeth pucker tongue bite teeth mid closed'.split(' ')
+ const expected='rest mid open round mid round wide pucker round open round open back round tongue teeth pucker tongue bite teeth back closed'.split(' ')
  const cues=convert(expected.map((_,i)=>mark(i,i*1e7)).reverse(),22)
  expected.forEach((v,i)=>assert.equal(poseAt(cues,i+.5),v))
  assert.deepEqual(convert([mark(21,3e6),mark(5,1e6),mark(21,1e6),mark(0,5e6)],1),[{start:.1,end:.5,pose:'closed'},{start:.5,end:1,pose:'rest'}])
