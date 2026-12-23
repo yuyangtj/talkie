@@ -18,6 +18,7 @@ export const targets:Record<Pose,Motion>={
  front:   shape(.34,  .48, .96, .04, .20, 0, 1,.02),
  central: shape(.39,  .46, .74, .04, 0, 0, .04,.94),
  rounded: shape(.60,  .54, .88, .04, .1, .10,.72,.10),
+ back:    shape(.34,  .72, .28, .20, .45, .10),
  wide:    shape(.44,  .99, .08, .90, .77, .12)
 }
 function mix(a:Motion,b:Motion,t:number):Motion{
@@ -103,6 +104,10 @@ const holds:Partial<Record<Pose,{jaw:number,core:number,release:number}>>={
  teeth:{jaw:.34,core:0,release:.07}
 }
 
+// K, G, H and NG are made behind the visible mouth, so they mostly take the
+// shape of the sounds around them. Alone they fall back to the back pose.
+const yielding=.3
+
 // Outer lips follow overlapping vowel gestures. The jaw, teeth and tongue
 // can articulate a short consonant without pulling the lips to a new shape.
 export function naturalMotionAt(cues:Cue[],time:number):Motion{
@@ -126,9 +131,9 @@ export function naturalMotionAt(cues:Cue[],time:number):Motion{
      limit=Math.min(limit,hold.jaw+(1-hold.jaw)*open)
      if(pose==='bite')bite=Math.max(bite,1-open)
    }
-   const strength=pose==='teeth'||pose==='tongue' ? .22 : pose==='closed' ? .45 : 1
+   const strength=pose==='teeth'||pose==='tongue'||pose==='back' ? .22 : pose==='closed' ? .45 : 1
    const lip=strength*(influence(b,reach)-influence(a,reach))
-   const detail=influence(b,.115)-influence(a,.115)
+   const detail=(pose==='back'?yielding:1)*(influence(b,.115)-influence(a,.115))
    lipWeight+=lip
    detailWeight+=detail
    width+=lip*m.width

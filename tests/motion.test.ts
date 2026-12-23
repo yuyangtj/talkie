@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {motionAt,targets} from '../packages/lip-sync/index.ts'
+import {motionAt,targets,viseme} from '../packages/lip-sync/index.ts'
 import {poses,type Cue} from '../packages/lip-sync/index.ts'
 import {readFileSync} from 'node:fs'
 const sample:Cue[]=JSON.parse(readFileSync('apps/demo/src/sample/cues.json','utf8'))
@@ -130,4 +130,19 @@ test('F and V reach lip to teeth contact between open vowels, S only narrows the
      assert.ok(Math.abs(naturalMotionAt(around('bite'),t).jaw-naturalMotionAt(around('bite'),t+.001).jaw)<.025)
    }
  }
+})
+
+test('K, G, H and NG follow the neighboring vowels without an extra jaw flap',()=>{
+ for(const ipa of ['k','kː','ɡ','h','ŋ'])assert.equal(viseme(ipa),'back')
+ const between=(vowel:Cue['pose'],pose:Cue['pose']):Cue[]=>[{pose:vowel,start:0,end:.2},{pose,start:.2,end:.27},{pose:vowel,start:.27,end:.5}]
+ const at=(vowel:Cue['pose'],pose:Cue['pose']='back')=>naturalMotionAt(between(vowel,pose),.235)
+ // The jaw never opens past a narrow neighbor, as the old mid pose did.
+ for(const vowel of ['wide','pucker','front','central'] as const){
+   assert.ok(at(vowel).jaw<=targets[vowel].jaw+1e-9)
+   assert.ok(at(vowel,'mid').jaw>targets[vowel].jaw)
+   const drift=(pose:Cue['pose'])=>Math.abs(at(vowel,pose).width-targets[vowel].width)
+   assert.ok(drift('back')<drift('mid')*.5)
+ }
+ assert.ok(at('pucker').round>.85)
+ assert.ok(at('open').jaw<targets.open.jaw)
 })
