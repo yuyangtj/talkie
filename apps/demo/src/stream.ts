@@ -12,6 +12,13 @@ export async function prepareStream(text:string,language:Language,signal:AbortSi
  return {text,language,body:response.body}
 }
 
+// The context clock runs ahead of the speaker, by 100 ms or more on Bluetooth.
+// Browsers without outputLatency report undefined.
+export function speakerDelay(ctx:AudioContext){
+ const delay=(ctx.baseLatency||0)+(ctx.outputLatency||0)
+ return Number.isFinite(delay)?Math.max(0,Math.min(1,delay)):0
+}
+
 type Stream=Awaited<ReturnType<typeof prepareStream>>
 export async function playStream(ctx:AudioContext,{text,language,body}:Stream,signal:AbortSignal,
  render:(clip:SpeechClip,time:number)=>void){
@@ -21,12 +28,13 @@ export async function playStream(ctx:AudioContext,{text,language,body}:Stream,si
  const view=new DataView(bytes.buffer)
  const fit=streamingCues(text,language,rate)
  const clip:SpeechClip={transcript:text,audio:new Blob(),cues:fit(samples.subarray(0,0))}
- let received=0,scheduled=0,until=0,frame=0
+ let received=0,scheduled=0,until=0,frame=0,heard=0
  const segments:{start:number,end:number,offset:number}[]=[]
  const sources=new Set<AudioBufferSourceNode>()
  let drained:(()=>void)|undefined
  function tick(){
-   const now=ctx.currentTime
+   // The latency estimate fluctuates. Never let the mouth step backwards.
+   const now=heard=Math.max(heard,ctx.currentTime-speakerDelay(ctx))
    while(segments.length&&segments[0].end<=now)segments.shift()
    const part=segments[0]
    if(part&&now>=part.start)render(clip,part.offset+now-part.start)
@@ -81,6 +89,13 @@ export async function playStream(ctx:AudioContext,{text,language,body}:Stream,si
      if(done)break
    }
    if(sources.size)await new Promise<void>(resolve=>{drained=resolve})
+   signal.throwIfAborted()
+   // Sources end on the context clock. Keep animating until the speaker catches up.
+   const tail=until+speakerDelay(ctx)-ctx.currentTime
+   if(tail>0)await new Promise<void>(resolve=>{
+     const timer=setTimeout(resolve,tail*1000)
+     drained=()=>{clearTimeout(timer);resolve()}
+   })
    signal.throwIfAborted()
  }catch{
    cancel()
