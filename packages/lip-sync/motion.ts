@@ -87,42 +87,52 @@ export function speechMotionAt(cues:Cue[],time:number,seconds=.065,
   return result
 }
 
-// Average neighbouring poses on the audio timeline. A brief phone influences
-// the movement without requiring a full excursion to its target and back.
+// Smooth integral of a bell-shaped influence curve. Subtracting the two
+// edges gives each phone a weight proportional to the time it occupies.
+function influence(distance:number,radius:number){
+ const x=Math.max(0,Math.min(1,.5+.5*distance/radius))
+ return x*x*x*(10+x*(6*x-15))
+}
+
+// Outer lips follow overlapping vowel gestures. The jaw, teeth and tongue
+// can articulate a short consonant without pulling the lips to a new shape.
 export function naturalMotionAt(cues:Cue[],time:number):Motion{
  const index=cues.findIndex(c=>time>=c.start&&time<c.end)
  if(index<0||cues[index].pose==='rest')return targets.rest
- // Find pauses and lip closures within the smoothing window.
- let contact=Infinity,left=-Infinity,right=Infinity
- for(const direction of [-1,1]){
-   for(let j=index;;j+=direction){
-     const cue=cues[j]
-     if(cue.pose==='closed')contact=Math.min(contact,Math.max(0,cue.start-time,time-cue.end))
-     const edge=direction<0?cue.start:cue.end
-     if(Math.abs(edge-time)>.08)break
-     const next=cues[j+direction]
-     if(!next||next.pose==='rest'||(direction<0?next.end:next.start)!==edge){
-       if(direction<0)left=edge
-       else right=edge
-       break
-     }
-   }
+ const reach=.145
+ let first=index,last=index
+ while(first>0&&cues[first].start>time-reach&&cues[first-1].end===cues[first].start&&cues[first-1].pose!=='rest')first--
+ while(last+1<cues.length&&cues[last].end<time+reach&&cues[last+1].start===cues[last].end&&cues[last+1].pose!=='rest')last++
+ let lipWeight=0,detailWeight=0,contact=Infinity
+ let width=0,round=0,smile=0,protrusion=0,compression=0,jaw=0,teeth=0,tongue=0
+ for(let i=first;i<=last;i++){
+   const {pose,start,end}=cues[i]
+   const m=targets[pose]
+   const a=start-time,b=end-time
+   if(pose==='closed')contact=Math.min(contact,Math.max(0,a,-b))
+   const strength=pose==='teeth'||pose==='tongue' ? .22 : pose==='closed' ? .45 : 1
+   const lip=strength*(influence(b,reach)-influence(a,reach))
+   const detail=influence(b,.115)-influence(a,.115)
+   lipWeight+=lip
+   detailWeight+=detail
+   width+=lip*m.width
+   round+=lip*m.round
+   smile+=lip*m.smile
+   protrusion+=lip*m.protrusion
+   compression+=lip*m.compression
+   jaw+=detail*m.jaw
+   teeth+=detail*m.teeth
+   tongue+=detail*m.tongue
  }
- const keys=Object.keys(targets.rest) as (keyof Motion)[]
- const out={...targets.rest}
- for(const key of keys)out[key]=0
- // Symmetric triangular window so the peak of a vowel stays on its beat.
- for(let i=-6;i<=6;i++){
-   const t=time+i*.012
-   const frame=t<=left||t>=right?targets.rest:speechMotionAt(cues,t,.06,{detail:1})
-   const weight=(7-Math.abs(i))/49
-   for(const key of keys)out[key]+=frame[key]*weight
+ const limit=Math.min(1,contact/.09)
+ const out={
+   width:width/lipWeight,round:round/lipWeight,smile:smile/lipWeight,
+   protrusion:protrusion/lipWeight,compression:compression/lipWeight,
+   jaw:Math.min(jaw/detailWeight,limit*limit*(3-2*limit)),
+   teeth:teeth/detailWeight,tongue:tongue/detailWeight
  }
- // Ease into full lip contact on p/b/m without shifting the audio.
- const limit=Math.min(1,contact/.08)
- out.jaw=Math.min(out.jaw,limit*limit*(3-2*limit))
- const rest=Math.min(time-left,right-time)
- return rest<.08?mix(targets.rest,out,rest/.08):out
+ const rest=Math.min(time-cues[first].start,cues[last].end-time)
+ return rest<.09?mix(targets.rest,out,rest/.09):out
 }
 
 // Streaming alignment can revise the current phone mid-frame. Ease from

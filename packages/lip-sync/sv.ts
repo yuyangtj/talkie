@@ -1,4 +1,5 @@
 export const dictionary:Record<string,string>={
+ södertälje:'sœdɛʈɛlːjɛ',
  jag:'jɑː',vill:'vɪlː',köpa:'ɕøːpa',en:'ɛn',blå:'bloː',bil:'biːl',by:'byː',bu:'bʉː',bo:'buː',
  ful:'fʉːl',full:'fɵlː',glas:'ɡlɑːs',glass:'ɡlasː',fil:'fiːl',sil:'siːl',syl:'syːl',
  sju:'ɧʉː',tjugo:'ɕʉːɡʊ',sjö:'ɧøː',å:'oː',ä:'ɛː',ö:'øː',

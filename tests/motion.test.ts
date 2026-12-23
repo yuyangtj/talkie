@@ -92,3 +92,25 @@ test('stream updates blend from the last displayed lips while preserving contact
  assert.equal(sampleFrame([{pose:'closed',start:0,end:1}],.41).jaw,0)
  assert.deepEqual(sampleFrame(b,-1),targets.rest)
 })
+
+test('Södertälje carries the vowel shape through short consonants',()=>{
+ const {words,cues}=estimate('Södertälje.','sv')
+ assert.equal(words[0].phones.map(p=>p.ipa).join(''),'sœdɛʈɛlːjɛ')
+ const center=(i:number)=>naturalMotionAt(cues,(cues[i].start+cues[i].end)/2)
+ assert.ok(center(1).round>center(3).round)
+ // The tongue reaches for the L while the outer lips start preparing J.
+ assert.ok(center(6).tongue>center(5).tongue)
+ assert.ok(center(6).width>targets.tongue.width)
+ for(const c of cues.slice(1)){
+   const a=naturalMotionAt(cues,c.start-.00001)
+   const b=naturalMotionAt(cues,c.start+.00001)
+   for(const k of Object.keys(a) as (keyof typeof a)[])assert.ok(Math.abs(a[k]-b[k])<.001)
+ }
+})
+
+test('a short tongue cue between rounded vowels keeps the lips rounded',()=>{
+ const cues:Cue[]=[{pose:'rounded',start:0,end:.25},{pose:'tongue',start:.25,end:.31},{pose:'rounded',start:.31,end:.56}]
+ const m=naturalMotionAt(cues,.28)
+ assert.ok(m.round>.8)
+ assert.ok(m.tongue>.4)
+})
