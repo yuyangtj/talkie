@@ -58,3 +58,16 @@ test('fast Swedish opening, two stop closures and a word gap stay distinct',()=>
  assert.ok(aligned.some(c=>c.pose==='rest'&&c.start<=.89&&c.end>=.93))
  assert.ok(Math.abs(phones.at(-1)!.end-2.33)<.01)
 })
+
+test('a recording without marks never places words inside a long pause',()=>{
+ const rate=8000
+ const pcm=new Float32Array(rate*4)
+ for(const [from,to] of [[.1,.4],[1.9,2.7],[3.1,3.9]])for(let i=Math.round(from*rate);i<Math.round(to*rate);i++)
+   pcm[i]=.6*Math.sin(2*Math.PI*200*i/rate)
+ const {words}=alignTranscript(pcm,rate,'Hej! Hur mår du? Jag vill äta.','sv')
+ assert.deepEqual(words.map(w=>w.word),['Hej','Hur','mår','du','Jag','vill','äta'])
+ assert.ok(words[0].end<.45)
+ assert.ok(Math.abs(words[1].start-1.9)<.03)
+ assert.ok(words[3].end<2.75)
+ assert.ok(Math.abs(words[4].start-3.1)<.03)
+})

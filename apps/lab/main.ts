@@ -1,4 +1,4 @@
-import {trainMotion,predictMotion,type Model,align,estimate,speechMotionAt,poseAt,validate,type Cue} from '../../packages/lip-sync/index.ts'
+import {trainMotion,predictMotion,type Model,alignPhrases,estimate,speechMotionAt,poseAt,validate,type Cue} from '../../packages/lip-sync/index.ts'
 import sample from '../demo/src/sample/sample.wav?inline'
 import transcript from '../demo/src/sample/sample.txt?raw'
 import annotations from '../demo/src/sample/cues.json'
@@ -98,7 +98,7 @@ async function decode(file?:File){
    const data=buffer.getChannelData(channel)
    for(let i=0;i<mono.length;i++)mono[i]+=data[i]/buffer.numberOfChannels
  }
- const result=align(mono,buffer.sampleRate,next)
+ const result=alignPhrases(mono,buffer.sampleRate,next)
  if(!file){
    model=trainMotion([{pcm:mono.slice(0,Math.round(1.4*buffer.sampleRate)),rate:buffer.sampleRate,cues:ref.filter(c=>c.end<=1.4)}])
  }
